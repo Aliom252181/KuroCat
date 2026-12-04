@@ -250,6 +250,14 @@ irm https://kurocat.org/install.ps1 | iex
 
 ---
 
+## ☕ Invítame a un café
+
+KuroCat es gratuito y de código abierto. El gato ya sabe navegar y pescar en tu escritorio, mientras que el autor todavía no ha pescado su cena — si te ha sacado una sonrisa, puedes invitarme a un café ☕ ¡Muchas gracias!
+
+<a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="44" /></a>
+
+---
+
 <details>
 <summary>🛠️ <b>Guía para Desarrolladores: Compilar desde Código Fuente</b></summary>
 

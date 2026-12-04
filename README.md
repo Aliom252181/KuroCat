@@ -277,6 +277,10 @@ KuroCat 完全免费开源。小猫都会钓鱼了，作者还没钓到晚饭—
 
 <img src="docs/wechat-reward-qr.png" width="200" alt="微信赞赏码" />
 
+<p>
+  <a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="40" /></a>
+</p>
+
 ---
 
 <details>

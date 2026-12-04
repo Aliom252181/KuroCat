@@ -250,6 +250,14 @@ irm https://kurocat.org/install.ps1 | iex
 
 ---
 
+## ☕ Spendiere dem Autor einen Kaffee
+
+KuroCat ist kostenlos und Open Source. Die Katze kann auf deinem Desktop schon segeln und angeln, während der Autor noch kein Abendessen gefangen hat — wenn sie dir den Tag versüßt hat, spendiere mir gerne einen Kaffee ☕ Vielen Dank!
+
+<a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="44" /></a>
+
+---
+
 <details>
 <summary>🛠️ <b>Entwickler-Guide: Aus dem Quellcode bauen</b></summary>
 

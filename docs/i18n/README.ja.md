@@ -244,6 +244,14 @@ brew install --cask qianyiai/tap/kurocat
 
 ---
 
+## ☕ 作者にコーヒーをおごる
+
+KuroCat は完全無料のオープンソースです。子猫はもうデスクトップでヨット釣りまで覚えたのに、作者はまだ晩ごはんを釣れていません——もし楽しいひとときを届けられたら、コーヒーを一杯おごってもらえると嬉しいです ☕ ありがとうございます！
+
+<a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="44" /></a>
+
+---
+
 <details>
 <summary>🛠️ <b>開発者向け：ローカルビルド &amp; macOS リリース署名</b></summary>
 

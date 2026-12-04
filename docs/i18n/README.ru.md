@@ -250,6 +250,14 @@ irm https://kurocat.org/install.ps1 | iex
 
 ---
 
+## ☕ Угостить автора кофе
+
+KuroCat полностью бесплатен и с открытым исходным кодом. Котик уже научился ходить под парусом и ловить рыбу прямо на рабочем столе, а автор всё ещё не поймал себе ужин — если кот скрасил ваш день, угостите автора чашечкой кофе ☕ Спасибо!
+
+<a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="44" /></a>
+
+---
+
 <details>
 <summary>🛠️ <b>Для Разработчиков: Сборка из Исходников</b></summary>
 
