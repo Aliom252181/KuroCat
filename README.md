@@ -271,6 +271,14 @@ irm https://kurocat.org/install.ps1 | iex
 
 ---
 
+## ☕ 请作者喝杯奶茶
+
+KuroCat 完全免费开源。小猫都会钓鱼了，作者还没钓到晚饭——如果它陪你度过了愉快的时光，可以用微信扫一扫，请作者喝杯奶茶 ☕ 谢谢支持！
+
+<img src="docs/wechat-reward-qr.png" width="200" alt="微信赞赏码" />
+
+---
+
 <details>
 <summary>🛠️ <b>开发者指南：本地源码构建 &amp; macOS 发布签名</b></summary>
 
