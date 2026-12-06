@@ -2488,6 +2488,11 @@ async function bootstrap(): Promise<void> {
     }
   });
 
+  // Disable the browser's default right-click menu on the menu page
+  window.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+  });
+
   window.addEventListener('click', (e) => {
     if (
       recordingPauseHotkey &&
