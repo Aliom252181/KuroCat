@@ -303,7 +303,7 @@ npm run tauri:build    # 編譯 Release 安裝包
 本專案基於 [MIT License](../../LICENSE) 開源，完全免費。如果這隻桌面小貓陪你寫程式、辦公或直播時帶來過好心情，歡迎點一顆 ⭐ 支持持續維護！
 
 - **🐳 大肥魚（鯨魚娘）** 執行時期素材基於 MIT 開源專案 [PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet)（衍生自 [QCYTSN/dsh-dafeiyu](https://github.com/QCYTSN/dsh-dafeiyu)），詳見 `src/assets/dafeiyu/LICENSE-MIT.txt`。
-- **社群貢獻者**：特別感謝 [@XYZliang](https://github.com/XYZliang)、[@CandySunPlus](https://github.com/CandySunPlus)（#51）、[@Jack-GPT](https://github.com/Jack-GPT)（#47, #64）、[@Mangome](https://github.com/Mangome)（#67, #68）、[@Zyred9](https://github.com/Zyred9)（#42, #48）、[@bj-wangxiaoxiao](https://github.com/bj-wangxiaoxiao)（#65, #93）、[@hacksmo](https://github.com/hacksmo)（#45）、[@LiMuhua](https://github.com/LiMuhua)（#75）、[@wte-81](https://github.com/wte-81)（#56, #83, #111）、[@Perfect9s](https://github.com/Perfect9s)（#86, #180）、[@oitsukiii](https://github.com/oitsukiii)（#123）、[@hsm-lv](https://github.com/hsm-lv)（#141）。
+- **社群貢獻者**：特別感謝 [@XYZliang](https://github.com/XYZliang)、[@CandySunPlus](https://github.com/CandySunPlus)（#51）、[@Jack-GPT](https://github.com/Jack-GPT)（#47, #64）、[@Mangome](https://github.com/Mangome)（#67, #68）、[@Zyred9](https://github.com/Zyred9)（#42, #48）、[@bj-wangxiaoxiao](https://github.com/bj-wangxiaoxiao)（#65, #93）、[@hacksmo](https://github.com/hacksmo)（#45）、[@LiMuhua](https://github.com/LiMuhua)（#75）、[@wte-81](https://github.com/wte-81)（#56, #83, #111）、[@Perfect9s](https://github.com/Perfect9s)（#86, #180）、[@oitsukiii](https://github.com/oitsukiii)（#123）、[@hsm-lv](https://github.com/hsm-lv)（#141）、[@Fav](https://github.com/Fav)（#237）、[@XunYeVicky](https://github.com/XunYeVicky)（#242）。
 
 ---
 

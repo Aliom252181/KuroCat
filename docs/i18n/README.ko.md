@@ -275,7 +275,7 @@ npm run tauri:build
 [MIT License](../../LICENSE)로 완전 무료·오픈소스 배포됩니다. 작업이나 방송에 즐거움을 더했다면 ⭐ Star로 응원해 주세요!
 
 - **🐳 고래소녀 (BigFish)** 리소스는 MIT 라이선스 프로젝트 [PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet) ([QCYTSN/dsh-dafeiyu](https://github.com/QCYTSN/dsh-dafeiyu) 파생)을 기반으로 제작되었습니다 (`src/assets/dafeiyu/LICENSE-MIT.txt`).
-- **기여자**: [@XYZliang](https://github.com/XYZliang), [@CandySunPlus](https://github.com/CandySunPlus) (#51), [@Jack-GPT](https://github.com/Jack-GPT) (#47, #64), [@Mangome](https://github.com/Mangome) (#67, #68), [@Zyred9](https://github.com/Zyred9) (#42, #48), [@bj-wangxiaoxiao](https://github.com/bj-wangxiaoxiao) (#65, #93), [@hacksmo](https://github.com/hacksmo) (#45), [@LiMuhua](https://github.com/LiMuhua) (#75), [@wte-81](https://github.com/wte-81) (#56, #83, #111), [@Perfect9s](https://github.com/Perfect9s) (#86, #180), [@oitsukiii](https://github.com/oitsukiii) (#123), [@hsm-lv](https://github.com/hsm-lv) (#141) 님께 감사드립니다.
+- **기여자**: [@XYZliang](https://github.com/XYZliang), [@CandySunPlus](https://github.com/CandySunPlus) (#51), [@Jack-GPT](https://github.com/Jack-GPT) (#47, #64), [@Mangome](https://github.com/Mangome) (#67, #68), [@Zyred9](https://github.com/Zyred9) (#42, #48), [@bj-wangxiaoxiao](https://github.com/bj-wangxiaoxiao) (#65, #93), [@hacksmo](https://github.com/hacksmo) (#45), [@LiMuhua](https://github.com/LiMuhua) (#75), [@wte-81](https://github.com/wte-81) (#56, #83, #111), [@Perfect9s](https://github.com/Perfect9s) (#86, #180), [@oitsukiii](https://github.com/oitsukiii) (#123), [@hsm-lv](https://github.com/hsm-lv) (#141), [@Fav](https://github.com/Fav) (#237), [@XunYeVicky](https://github.com/XunYeVicky) (#242) 님께 감사드립니다.
 
 ---
 
