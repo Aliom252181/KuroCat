@@ -3812,6 +3812,18 @@ html.win7-ulw-mode .interact-mode-tile {
   gap: 5px;
 }
 
+.inline-imported-skins-wrap.is-collapsed {
+  gap: 0;
+}
+
+.inline-imported-skins-wrap.is-collapsed .inline-sub-chevron {
+  transform: rotate(-90deg);
+}
+
+.inline-imported-skins-wrap.is-collapsed .inline-imported-chips {
+  display: none !important;
+}
+
 #breed-card.is-collapsed .inline-import-drawer,
 #breed-card.is-collapsed .inline-imported-skins-wrap {
   display: none !important;
@@ -3841,12 +3853,36 @@ html.win7-ulw-mode .interact-mode-tile {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  max-height: 152px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.inline-imported-chips::-webkit-scrollbar {
+  width: 4px;
+}
+
+.inline-imported-chips::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.inline-imported-chips::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+}
+
+.inline-imported-chips::-webkit-scrollbar-thumb:hover {
+  background: rgba(212, 240, 68, 0.45);
 }
 
 .inline-skin-chip {
   display: flex;
   align-items: center;
   gap: 3px;
+  flex-shrink: 0;
   padding: 2px 4px 2px 2px;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);

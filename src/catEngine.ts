@@ -37,6 +37,8 @@ import { computeAnchoredScreenGaze, type ScreenGazeAnchorPoint } from './obsEyeA
 import { computeBodySpotTransform, computeDesktop2DViewportTransform } from './cat2dMath';
 import { drawGoldenCrown2D } from './fishing2dCrown';
 import { drawSantaHat2D } from './knitting2dSantaHat';
+import { PlazaSprite2DRenderer } from './plazaSprite2dRenderer';
+import type { Sprite2DSpec } from './wardrobeTypes';
 
 export const LOGICAL_W = 420;
 export const LOGICAL_H = 440;
@@ -429,6 +431,7 @@ export class KuroCatEngine {
   private embedded = false;
   private allowDeepSleepFreeze = true;
   private dafeiyu = new DaFeiYuRenderer();
+  private readonly plazaSprite2d = new PlazaSprite2DRenderer();
   private readonly nameTag2d = new CatNameTag2D();
   private catTail = {
     heldVks: new Set<number>(),
@@ -1838,6 +1841,21 @@ export class KuroCatEngine {
     this.wakeAction();
   }
 
+  public setPlazaSprite2D(spec: Sprite2DSpec | null): void {
+    this.plazaSprite2d.setSpec(spec);
+    if (spec) {
+      catAudio.setPurrIntensity(0);
+      if (this.treatActive) {
+        this.stopTreatMode();
+      }
+    }
+    this.wakeAction();
+  }
+
+  public isPlazaSprite2DActive(): boolean {
+    return this.plazaSprite2d.isActive();
+  }
+
   public setHeadphones(active: boolean): void {
     const next = Boolean(active);
     if (next !== this.headphonesOn) {
@@ -2393,6 +2411,8 @@ export class KuroCatEngine {
       lastActiveAt: -10000,
       smears: [],
     };
+
+    this.plazaSprite2d.setOnImageReady(() => this.wakeAction());
 
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -5695,6 +5715,129 @@ export class KuroCatEngine {
 
       // Layer 5: Keycap bubbles & mouse click badges (hidden while peeking)
       if (this.showKeyBubbles && !this.privacyMode && peekP < 0.4) {
+        this.drawKeyBubbles(ctx);
+        this.drawMouseBadges(ctx);
+      }
+      ctx.restore();
+      return;
+    }
+
+    if (this.plazaSprite2d.isActive()) {
+      const now = performance.now();
+      const peekP = Math.max(0, Math.min(1, this.peekAmount));
+
+      let leftTapTarget = 0;
+      let rightTapTarget = 0;
+      for (const h of this.heldKeys.values()) {
+        if (h.side === 'left') leftTapTarget = 1;
+        else rightTapTarget = 1;
+      }
+      if (
+        (this.leftPaw.mode === 'poke' && now - this.leftPaw.lastActiveAt < 130) ||
+        this.leftPaw.impactSquash > 0.15 ||
+        this.mouseLeftDown ||
+        this.mouseRightDown ||
+        (this.mouseVisible && now - this.lastMouseClickAt < 130)
+      ) {
+        leftTapTarget = Math.max(leftTapTarget, 0.94);
+      }
+      if (
+        (this.rightPaw.mode === 'poke' && now - this.rightPaw.lastActiveAt < 130) ||
+        this.rightPaw.impactSquash > 0.15
+      ) {
+        rightTapTarget = Math.max(rightTapTarget, 0.94);
+      }
+      if (this.gamepadActive) {
+        leftTapTarget = Math.max(leftTapTarget, Math.min(1, this.gpTapL));
+        rightTapTarget = Math.max(rightTapTarget, Math.min(1, this.gpTapR));
+      }
+
+      const leftOffsetX = Math.max(-22, Math.min(22, (this.leftPaw.pos.x - (this.catCenterX - 24)) * 0.14));
+      const rightOffsetX = Math.max(-22, Math.min(22, (this.rightPaw.pos.x - (this.catCenterX + 24)) * 0.14));
+
+      const spriteState = {
+        dt: this.lastDt,
+        catCenterX: this.catCenterX,
+        catTopY: this.catTopY,
+        catBaseY: this.catBaseY,
+        catHeight: this.catHeight,
+        kbCenterY: this.kbCenterY,
+        kbHeight: this.kbHeight,
+        lookX: this.eyeLookX,
+        lookY: this.eyeLookY,
+        leftTapTarget,
+        rightTapTarget,
+        leftOffsetX,
+        rightOffsetX,
+        squash: this.squashSpring.x,
+        headTilt: this.headTilt,
+        purrShift,
+        scruffAmount: this.scruffAmount,
+        scruffSwing: this.scruffSwing,
+        petEnergy: this.petEnergy,
+        boopAmount: this.boopAmount,
+        sleepAmount: this.sleepAmount,
+        blinkProgress: this.blinkProgress,
+        privacyMode: this.privacyMode,
+      };
+
+      // Layer 1: Custom sprite body (behind mechanical keyboard)
+      ctx.save();
+      if (peekP > 0.004) {
+        const { tx, ty, rot, pivotX, pivotY } = this.peekTransform;
+        ctx.translate(pivotX + tx, pivotY + ty);
+        ctx.rotate(rot);
+        ctx.translate(-pivotX, -pivotY);
+      }
+      this.plazaSprite2d.renderBody(ctx, spriteState);
+      if (this.crownVisible && !this.privacyMode && !this.treatActive && peekP < 0.35) {
+        const anchor = this.plazaSprite2d.getCrownAnchor();
+        drawGoldenCrown2D(ctx, anchor.x, anchor.y - 6, anchor.tilt, this.elapsed * 2.2, 0.9);
+      } else if (this.santaHatVisible && !this.privacyMode && !this.treatActive && peekP < 0.35) {
+        const anchor = this.plazaSprite2d.getCrownAnchor();
+        drawSantaHat2D(ctx, anchor.x, anchor.y - 12, anchor.tilt, this.santaHatPhase, 0.92);
+      }
+      ctx.restore();
+
+      // Layer 2: KuroCat's real 2D mechanical keyboard, mouse/tablet or gamepad
+      if (peekP < 0.78 && this.plazaSprite2d.shouldShowKeyboard()) {
+        if (this.gamepadActive) {
+          this.drawGamepad2D(ctx, peekP);
+        } else {
+          ctx.save();
+          if (peekP > 0.01) {
+            ctx.globalAlpha = Math.max(0, 1 - peekP * 1.35);
+            ctx.translate(0, peekP * 54);
+          }
+          if (this.tabletActive) {
+            this.drawDrawingTablet(ctx);
+          } else if (this.mouseVisible) {
+            this.drawMiniMouse(ctx);
+          }
+          this.drawKeyboard(ctx);
+          if (!this.tabletActive && this.mouseVisible) this.drawPadClick(ctx);
+          ctx.restore();
+        }
+      }
+
+      // Layer 3: Custom sprite paws slapping real keys in front of keyboard
+      if (peekP < 0.35) {
+        ctx.save();
+        if (peekP > 0.004) {
+          const { tx, ty, rot, pivotX, pivotY } = this.peekTransform;
+          ctx.translate(pivotX + tx, pivotY + ty);
+          ctx.rotate(rot);
+          ctx.translate(-pivotX, -pivotY);
+        }
+        if (peekP > 0.01) {
+          ctx.globalAlpha = Math.max(0, 1 - peekP * 3.0);
+        }
+        this.plazaSprite2d.renderPaws(ctx, spriteState);
+        ctx.restore();
+      }
+
+      // Layer 4: Keycap bubbles & mouse click badges
+      if (this.showKeyBubbles && !this.privacyMode && !this.gamepadActive && peekP < 0.4) {
         this.drawKeyBubbles(ctx);
         this.drawMouseBadges(ctx);
       }

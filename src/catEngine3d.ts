@@ -7,6 +7,7 @@ import {
   type CatSkinConfig,
 } from './catSkins';
 import type { Character3DAdapter, Character3DFrameState } from './customCharacterTypes';
+import type { PlazaCharacter3DInput } from './plazaCharacter3d';
 import { formatBubbleForVk, type KeyboardLayoutId, type KeySpec } from './keyboardLayout';
 import type { PadPoint } from './trackpad';
 import type { CatHitZone, PeekEdge } from './catEngine';
@@ -1900,6 +1901,10 @@ export class KuroCatEngine3D {
   // Pluggable 3D character adapters (Naiwa Frog — lazy-loaded on demand so cat users pay 0 JS/VRAM)
   private readonly customAdapters: Partial<Record<'naiwa', Character3DAdapter>> = {};
   private activeCustomAdapter: Character3DAdapter | null = null;
+  private plazaCustomAdapter: Character3DAdapter | null = null;
+  private plazaCustomSig = '';
+  private plazaCustomLoadToken = 0;
+  private plazaModulePromise: Promise<typeof import('./plazaCharacter3d')> | null = null;
   private naiwaIdleDisposeTimer: number | null = null;
   private naiwaModulePromise: Promise<typeof import('./naiwaCharacter3d')> | null = null;
   private readonly customAdapterLoading = new Set<'naiwa'>();
@@ -4029,6 +4034,12 @@ export class KuroCatEngine3D {
       this.scene.remove(adapter.root);
       adapter.dispose();
     }
+    if (this.plazaCustomAdapter) {
+      this.scene.remove(this.plazaCustomAdapter.root);
+      this.plazaCustomAdapter.dispose();
+      this.plazaCustomAdapter = null;
+    }
+    this.plazaCustomSig = '';
     this.activeCustomAdapter = null;
     this.nameTag3d.dispose();
     this.desk.dispose();
@@ -4400,11 +4411,109 @@ export class KuroCatEngine3D {
       });
   }
 
+  private computePlazaCustomSig(spec: PlazaCharacter3DInput | null): string {
+    if (!spec) return '';
+    if (spec.kind === 'procedural_3d') {
+      const p = spec.procedural3d;
+      const prims = p.primitives || [];
+      return `proc:${spec.id}:${prims.length}:${p.accentColor || ''}:${JSON.stringify(prims[0] ?? null)}:${JSON.stringify(prims[prims.length - 1] ?? null)}`;
+    }
+    const g = spec.glb3d;
+    return `glb:${spec.id}:${g.assetId || ''}:${g.dataUrl ? g.dataUrl.length : g.url || ''}:${g.scale ?? 1}:${g.offsetY ?? 0}:${g.facingYaw ?? 0}`;
+  }
+
+  public setPlazaCustomCharacter(spec: PlazaCharacter3DInput | null): void {
+    const nextSig = this.computePlazaCustomSig(spec);
+    if (nextSig === this.plazaCustomSig) {
+      if (this.plazaCustomAdapter && this.currentSkin?.id !== 'naiwa') {
+        if (this.activeCustomAdapter && this.activeCustomAdapter !== this.plazaCustomAdapter) {
+          this.activeCustomAdapter.setVisible(false);
+        }
+        this.activeCustomAdapter = this.plazaCustomAdapter;
+        this.plazaCustomAdapter.setVisible(true);
+        const ready = this.plazaCustomAdapter.isReady?.() !== false;
+        this.setSeatedCatVisible(!ready);
+        this.wakeRendering();
+      }
+      return;
+    }
+
+    this.plazaCustomSig = nextSig;
+    this.plazaCustomLoadToken += 1;
+    const token = this.plazaCustomLoadToken;
+
+    if (this.plazaCustomAdapter) {
+      const prev = this.plazaCustomAdapter;
+      this.plazaCustomAdapter = null;
+      if (this.activeCustomAdapter === prev) {
+        this.activeCustomAdapter = null;
+      }
+      prev.setVisible(false);
+      this.scene.remove(prev.root);
+      prev.dispose();
+    }
+
+    if (!spec) {
+      if (this.currentSkin?.id !== 'naiwa') {
+        this.setSeatedCatVisible(true);
+      }
+      this.syncCrownMount();
+      this.syncSantaHatMount();
+      this.syncDeskFloorShadows();
+      this.wakeRendering();
+      return;
+    }
+
+    const modPromise = (this.plazaModulePromise ??= import('./plazaCharacter3d'));
+    void modPromise
+      .then(({ PlazaProcedural3DAdapter, PlazaGlb3DAdapter }) => {
+        if (this.disposed || token !== this.plazaCustomLoadToken) return;
+        let created: Character3DAdapter;
+        if (spec.kind === 'procedural_3d') {
+          created = new PlazaProcedural3DAdapter(spec.id, spec.procedural3d);
+        } else {
+          created = new PlazaGlb3DAdapter(spec.id, spec.glb3d, () => {
+            if (this.disposed || token !== this.plazaCustomLoadToken) return;
+            if (this.activeCustomAdapter === created) {
+              this.setSeatedCatVisible(false);
+              this.syncCrownMount();
+              this.syncSantaHatMount();
+              this.syncDeskFloorShadows();
+            }
+            this.wakeRendering();
+          });
+        }
+        this.plazaCustomAdapter = created;
+        this.scene.add(created.root);
+
+        if (this.currentSkin?.id !== 'naiwa') {
+          if (this.activeCustomAdapter && this.activeCustomAdapter !== created) {
+            this.activeCustomAdapter.setVisible(false);
+          }
+          if (this.treatActive) this.stopTreatMode();
+          this.activeCustomAdapter = created;
+          created.setVisible(true);
+          const ready = created.isReady?.() !== false;
+          this.setSeatedCatVisible(!ready);
+          this.syncCrownMount();
+          this.syncSantaHatMount();
+          this.syncDeskFloorShadows();
+          this.wakeRendering();
+        }
+      })
+      .catch((err) => {
+        console.warn('[KuroCat-3D] failed to lazy-load Plaza 3D character:', spec.id, err);
+      });
+  }
+
   public setCatSkin(skin: CatSkinConfig): void {
     this.clearPendingHandoverCoalesce(true);
     if (this.film) this.releaseCastHandover();
     this.currentSkin = skin;
     if (skin.id === 'naiwa') {
+      if (this.plazaCustomAdapter) {
+        this.plazaCustomAdapter.setVisible(false);
+      }
       if (this.treatActive) this.stopTreatMode();
 
       this.cancelInactiveNaiwaDispose();
@@ -4453,16 +4562,21 @@ export class KuroCatEngine3D {
       return;
     }
 
-    if (this.activeCustomAdapter) {
+    if (this.activeCustomAdapter && this.activeCustomAdapter !== this.plazaCustomAdapter) {
       this.activeCustomAdapter.setVisible(false);
-      this.activeCustomAdapter = null;
+      this.activeCustomAdapter = this.plazaCustomAdapter;
       this.scheduleInactiveNaiwaDispose();
+    }
+    if (this.plazaCustomAdapter) {
+      this.activeCustomAdapter = this.plazaCustomAdapter;
+      this.plazaCustomAdapter.setVisible(true);
     }
     this.desk.deskGroup.scale.setScalar(1);
     this.desk.deskGroup.position.set(0, 0, 0);
     this.desk.boardGroup.position.set(0.24, 0.015, 1.08);
     this.syncDeskFloorShadows();
-    this.setSeatedCatVisible(true);
+    const plazaReady = Boolean(this.plazaCustomAdapter && this.plazaCustomAdapter.isReady?.() !== false);
+    this.setSeatedCatVisible(!plazaReady);
     this.syncCrownMount();
     this.syncSantaHatMount();
     if (this.santaHat3d) {

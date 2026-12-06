@@ -66,9 +66,12 @@ import {
   type AccessoryTabSlot,
   type CustomCatParts2D,
   type CustomSlotAccessory,
+  type Sprite2DSpec,
   type WardrobeSkinAssets,
   type WardrobeState,
 } from './wardrobeTypes';
+import { resolveAdoptCode } from './wardrobeCodec';
+import type { PlazaCharacter3DInput } from './plazaCharacter3d';
 import type { DesktopFishingController } from './fishingDesktop';
 import type { DesktopFishingController2D } from './fishingDesktop2d';
 import {
@@ -801,6 +804,82 @@ function getActiveCustomParts3D(): CustomCatParts2D | null {
   return cached.customParts3D;
 }
 
+function isActiveOpenCharacter(id?: string): boolean {
+  const targetId = id || settings.catBreed || 'black';
+  const entry = wardrobeState.importedSkins.find((s) => s.id === targetId);
+  if (!entry) return false;
+  return Boolean(
+    entry.hasSprite2D ||
+      entry.hasProcedural3D ||
+      entry.hasGlb3D ||
+      entry.characterKind === 'sprite_2d' ||
+      entry.characterKind === 'procedural_3d' ||
+      entry.characterKind === 'glb_3d',
+  );
+}
+
+function getActivePlazaSprite2D(): Sprite2DSpec | null {
+  const curId = settings.catBreed || 'black';
+  const entry = wardrobeState.importedSkins.find((s) => s.id === curId);
+  if (!entry?.hasSprite2D && entry?.characterKind !== 'sprite_2d') return null;
+  const cached = wardrobeAssetsCache.get(curId);
+  if (!cached?.sprite2d || !cached.sprite2d.layers || Object.keys(cached.sprite2d.layers).length === 0) {
+    return null;
+  }
+  return cached.sprite2d;
+}
+
+function getActivePlaza3DCharacter(): PlazaCharacter3DInput | null {
+  const curId = settings.catBreed || 'black';
+  const entry = wardrobeState.importedSkins.find((s) => s.id === curId);
+  if (!entry) return null;
+  const cached = wardrobeAssetsCache.get(curId);
+  if (
+    (entry.hasProcedural3D || entry.characterKind === 'procedural_3d') &&
+    cached?.procedural3d &&
+    Array.isArray(cached.procedural3d.primitives) &&
+    cached.procedural3d.primitives.length > 0
+  ) {
+    return { kind: 'procedural_3d', id: curId, procedural3d: cached.procedural3d };
+  }
+  if (
+    (entry.hasGlb3D || entry.characterKind === 'glb_3d') &&
+    cached?.glb3d &&
+    (cached.glb3d.dataUrl || cached.glb3d.url)
+  ) {
+    return { kind: 'glb_3d', id: curId, glb3d: cached.glb3d };
+  }
+  return null;
+}
+
+const legacyOpenSkinRepairAttempted = new Set<string>();
+
+function maybeAutoHealLegacyOpenSkin(curSkin: WardrobeState['importedSkins'][number] | undefined): void {
+  if (!curSkin || !isTauriRuntime) return;
+  if (
+    curSkin.hasSprite2D ||
+    curSkin.hasProcedural3D ||
+    curSkin.hasGlb3D ||
+    curSkin.hasCustomParts2D ||
+    curSkin.hasCustomParts3D
+  ) {
+    return;
+  }
+  if (!/^KC(?:2D|3D)-[A-Z0-9]{4,12}$/i.test(curSkin.shortCode || '')) return;
+  if ((curSkin.skin?.furColor || '').toLowerCase() !== '#17161c') return;
+  if (legacyOpenSkinRepairAttempted.has(curSkin.id)) return;
+  legacyOpenSkinRepairAttempted.add(curSkin.id);
+
+  void resolveAdoptCode(curSkin.shortCode, wardrobeState.plazaBaseUrl)
+    .then((resolved) => {
+      if (!resolved.ok) return;
+      const pkg = resolved.pkg;
+      if (!pkg.sprite2d && !pkg.procedural3d && !pkg.glb3d) return;
+      return invoke('import_wardrobe_skin', { payload: pkg });
+    })
+    .catch(() => {});
+}
+
 function pruneUnusedWardrobeAssets(): void {
   if (wardrobeAssetsCache.size === 0) return;
   const keep = new Set<string>();
@@ -817,7 +896,16 @@ function ensureWardrobeAssetsLoaded(): void {
   pruneUnusedWardrobeAssets();
   const ids = new Set<string>();
   const curSkin = wardrobeState.importedSkins.find((s) => s.id === settings.catBreed);
-  if (curSkin?.hasCustomParts2D || curSkin?.hasCustomParts3D) ids.add(curSkin.id);
+  maybeAutoHealLegacyOpenSkin(curSkin);
+  if (
+    curSkin?.hasCustomParts2D ||
+    curSkin?.hasCustomParts3D ||
+    curSkin?.hasSprite2D ||
+    curSkin?.hasProcedural3D ||
+    curSkin?.hasGlb3D
+  ) {
+    ids.add(curSkin.id);
+  }
   if (wardrobeState.activeAssetSkinId) ids.add(wardrobeState.activeAssetSkinId);
 
   for (const id of ids) {
@@ -854,7 +942,7 @@ function renderWardrobe2DPass(
   target: KuroCatEngine,
   opts: { inCatSpace: boolean; skipArms: boolean; skipOverlays: boolean },
 ): void {
-  if (isNonCatBreedId(settings.catBreed)) return;
+  if (isNonCatBreedId(settings.catBreed) || isActiveOpenCharacter(settings.catBreed)) return;
   const activeCat = catList.find((c) => c.id === settings.catBreed) ?? catList[0];
   const parts2d = getActiveCustomParts2D();
   const hasParts = Boolean(parts2d);
@@ -890,7 +978,7 @@ function attachEngine2DAfterRender(target: KuroCatEngine): void {
     });
   };
   target.onDrawCustomFishingArm = (ctx, side, sx, sy, px, py, squash) => {
-    if (isNonCatBreedId(settings.catBreed)) return false;
+    if (isNonCatBreedId(settings.catBreed) || isActiveOpenCharacter(settings.catBreed)) return false;
     const activeCat = catList.find((c) => c.id === settings.catBreed) ?? catList[0];
     const parts2d = getActiveCustomParts2D();
     if (!parts2d || !activeCat) return false;
@@ -2335,6 +2423,18 @@ function wants3DNow(): boolean {
   }
   // Naiwa is strictly 3D-only (always uses 3D engine even when global renderMode is '2d')
   if (settings.catBreed === 'naiwa') return true;
+  const activeImported = wardrobeState.importedSkins.find((s) => s.id === settings.catBreed);
+  if (activeImported?.hasSprite2D || activeImported?.characterKind === 'sprite_2d') {
+    return false;
+  }
+  if (
+    activeImported?.hasProcedural3D ||
+    activeImported?.hasGlb3D ||
+    activeImported?.characterKind === 'procedural_3d' ||
+    activeImported?.characterKind === 'glb_3d'
+  ) {
+    return true;
+  }
   return settings.renderMode !== '2d';
 }
 
@@ -2360,14 +2460,20 @@ function syncEngine3DState(): void {
 
   engine3d.showKeyBubbles = settings.showKeyBubbles;
   engine3d.setRenderStyle('3d');
+  ensureWardrobeAssetsLoaded();
   if (activeCat && !engine3d.isHandoverActive()) {
     engine3d.setCatSkin(activeCat);
   }
-  const isNonCat = isNonCatBreedId(activeCat?.id);
+  const plaza3d = isNonCatBreedId(activeCat?.id) ? null : getActivePlaza3DCharacter();
+  engine3d.setPlazaCustomCharacter(plaza3d);
+  const isOpenChar = Boolean(plaza3d) || isActiveOpenCharacter(activeCat?.id);
+  const isNonCat = isNonCatBreedId(activeCat?.id) || isOpenChar;
   if (activeCat && wardrobeParts3d) {
     void wardrobeParts3d.apply(isNonCat ? null : getActiveCustomParts3D(), activeCat);
   }
-  const effectiveAcc = filterWardrobeLoadoutForBreed(activeCat?.id, getRenderWardrobeLoadout());
+  const effectiveAcc = isOpenChar
+    ? createEmptyLoadout()
+    : filterWardrobeLoadoutForBreed(activeCat?.id, getRenderWardrobeLoadout());
   const hasPlazaNeck = Boolean(effectiveAcc.neck || effectiveAcc.customSlotAccessories?.neck?.dataUrl);
   const headphonesOn = isNonCat ? false : shouldWearHeadphonesNow();
 
@@ -2436,18 +2542,23 @@ function syncEngine2DState(): void {
   engine.showKeyBubbles = settings.showKeyBubbles;
   engine.setCatAppearance(nextCatId, activeCat);
   ensureWardrobeAssetsLoaded();
+  const plazaSprite2d = isNonCatBreedId(nextCatId) ? null : getActivePlazaSprite2D();
+  engine.setPlazaSprite2D(plazaSprite2d);
+  const isOpen2d = Boolean(plazaSprite2d) || isActiveOpenCharacter(nextCatId);
   const effectiveAcc2d = getRenderWardrobeLoadout();
   const hasParts2d = Boolean(getActiveCustomParts2D());
   const hasPlazaNeck2d = Boolean(effectiveAcc2d.neck || effectiveAcc2d.customSlotAccessories?.neck?.dataUrl);
-  const useNative2dHeadset = wardrobeAccMod
-    ? wardrobeAccMod.shouldUseNative2DHeadset(
-        { ...effectiveAcc2d, headset: shouldWearHeadphonesNow() },
-        hasParts2d,
-      )
-    : shouldWearHeadphonesNow() && !hasParts2d;
+  const useNative2dHeadset = isOpen2d
+    ? false
+    : wardrobeAccMod
+      ? wardrobeAccMod.shouldUseNative2DHeadset(
+          { ...effectiveAcc2d, headset: shouldWearHeadphonesNow() },
+          hasParts2d,
+        )
+      : shouldWearHeadphonesNow() && !hasParts2d;
   engine.setHeadphones(useNative2dHeadset);
   engine.setNameTag(
-    hasPlazaNeck2d
+    isOpen2d || hasPlazaNeck2d
       ? { enabled: false, name: '' }
       : buildNameTagConfigForCat({
           catId: activeCat?.id ?? settings.catBreed,
@@ -3193,7 +3304,9 @@ function syncMenuUI(): void {
     !peekingNow;
 
   engine?.setCatAppearance(nextCatId, activeCat);
-  if (!allowHandover || !wants3DNow() || isNonCatBreedId(nextCatId)) {
+  const nextIsOpenChar = isActiveOpenCharacter(nextCatId);
+  const prevIsOpenChar = isActiveOpenCharacter(prevCatId ?? undefined);
+  if (!allowHandover || !wants3DNow() || isNonCatBreedId(nextCatId) || nextIsOpenChar) {
     engine3d?.cancelHandover();
   } else if (
     breedChanged &&
@@ -3201,6 +3314,7 @@ function syncMenuUI(): void {
     engine3d &&
     !engine3d.isContextLost() &&
     !isNonCatBreedId(prevCatId) &&
+    !prevIsOpenChar &&
     activeCat
   ) {
     engine3d.transitionToSkin(activeCat, prevCatSkin ?? undefined);
@@ -3209,18 +3323,24 @@ function syncMenuUI(): void {
   appliedCatSkin = activeCat ? { ...activeCat } : null;
 
   ensureWardrobeAssetsLoaded();
+  const plazaSprite2d = isNonCatBreedId(nextCatId) ? null : getActivePlazaSprite2D();
+  engine?.setPlazaSprite2D(plazaSprite2d);
+  engine3d?.setPlazaCustomCharacter(isNonCatBreedId(nextCatId) ? null : getActivePlaza3DCharacter());
+  const isOpen2d = Boolean(plazaSprite2d) || nextIsOpenChar;
   const effectiveAcc2d = getRenderWardrobeLoadout();
   const hasParts2d = Boolean(getActiveCustomParts2D());
   const hasPlazaNeck2d = Boolean(effectiveAcc2d.neck || effectiveAcc2d.customSlotAccessories?.neck?.dataUrl);
-  const useNative2dHeadset = wardrobeAccMod
-    ? wardrobeAccMod.shouldUseNative2DHeadset(
-        { ...effectiveAcc2d, headset: shouldWearHeadphonesNow() },
-        hasParts2d,
-      )
-    : shouldWearHeadphonesNow() && !hasParts2d;
+  const useNative2dHeadset = isOpen2d
+    ? false
+    : wardrobeAccMod
+      ? wardrobeAccMod.shouldUseNative2DHeadset(
+          { ...effectiveAcc2d, headset: shouldWearHeadphonesNow() },
+          hasParts2d,
+        )
+      : shouldWearHeadphonesNow() && !hasParts2d;
   engine?.setHeadphones(useNative2dHeadset);
   engine?.setNameTag(
-    hasPlazaNeck2d
+    isOpen2d || hasPlazaNeck2d
       ? { enabled: false, name: '' }
       : buildNameTagConfigForCat({
           catId: activeCat?.id ?? settings.catBreed,
@@ -4187,17 +4307,26 @@ async function bootstrap(): Promise<void> {
         engine3d?.setSantaHatVisible(false, false);
         engine?.setSantaHatVisible(false);
       }
-      // Only invalidate cached binary assets when a skin's importedAt actually changed (avoids flicker during live slider drags!)
+      // Only invalidate cached binary assets when a skin's importedAt changed or newly gained open-character assets
       for (const s of wardrobeState.importedSkins || []) {
         const prevTs = wardrobeSkinTimestamps.get(s.id);
-        if (prevTs !== undefined && prevTs !== s.importedAt) {
+        const cached = wardrobeAssetsCache.get(s.id);
+        const missingNewAssets = Boolean(
+          cached &&
+            ((s.hasSprite2D && !cached.sprite2d) ||
+              (s.hasProcedural3D && !cached.procedural3d) ||
+              (s.hasGlb3D && !cached.glb3d)),
+        );
+        if ((prevTs !== undefined && prevTs !== s.importedAt) || missingNewAssets) {
           wardrobeAssetsCache.delete(s.id);
         }
         wardrobeSkinTimestamps.set(s.id, s.importedAt);
       }
       ensureWardrobeAssetsLoaded();
       syncMenuUI();
+      activateRenderEngine();
       if (active3d && engine3d) syncEngine3DState();
+      else if (engine) syncEngine2DState();
       engine?.resize();
     }
   });

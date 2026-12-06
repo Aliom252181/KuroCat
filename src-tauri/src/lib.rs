@@ -3077,11 +3077,15 @@ async fn import_wardrobe_skin(
         let updated_settings = {
             let mut s = state.settings.lock().unwrap();
             s.cat_breed = result.skin.id.clone();
-            if (result.skin.has_custom_parts_2d && !result.skin.has_custom_parts_3d)
+            if result.skin.has_sprite_2d
+                || (result.skin.has_custom_parts_2d && !result.skin.has_custom_parts_3d)
                 || result.skin.preferred_mode == "2d"
             {
                 s.render_mode = "2d".to_string();
-            } else if result.skin.preferred_mode == "3d" {
+            } else if result.skin.has_procedural_3d
+                || result.skin.has_glb_3d
+                || result.skin.preferred_mode == "3d"
+            {
                 s.render_mode = "3d".to_string();
             }
             save_settings(&s);
@@ -3205,18 +3209,26 @@ async fn set_active_wardrobe_accessories(
         let wardrobe_snap = {
             let mut w = state.wardrobe.lock().unwrap();
             w.active_accessories = wardrobe::strip_heavy_accessory_fields(&accessories);
-            if asset_skin_id.is_some() {
-                w.active_asset_skin_id = asset_skin_id;
-            } else if !wardrobe::loadout_has_custom_slot_meta(&w.active_accessories) {
-                let owns_parts = w
-                    .imported_skins
-                    .iter()
-                    .find(|s| s.id == active_breed)
-                    .map(|s| s.has_custom_parts_2d || s.has_custom_parts_3d)
-                    .unwrap_or(false);
-                if !owns_parts {
-                    w.active_asset_skin_id = None;
+            let owns_parts = w
+                .imported_skins
+                .iter()
+                .find(|s| s.id == active_breed)
+                .map(|s| {
+                    s.has_custom_parts_2d
+                        || s.has_custom_parts_3d
+                        || s.has_sprite_2d
+                        || s.has_procedural_3d
+                        || s.has_glb_3d
+                })
+                .unwrap_or(false);
+            if wardrobe::loadout_has_custom_slot_meta(&w.active_accessories) {
+                if asset_skin_id.is_some() {
+                    w.active_asset_skin_id = asset_skin_id;
                 }
+            } else if owns_parts {
+                w.active_asset_skin_id = Some(active_breed.clone());
+            } else {
+                w.active_asset_skin_id = None;
             }
             wardrobe::sync_adjusted_accessories(
                 &mut w,

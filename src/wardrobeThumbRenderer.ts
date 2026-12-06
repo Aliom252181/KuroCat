@@ -14,7 +14,15 @@ import {
   hasAnyCustomParts2D,
 } from './wardrobeParts2d';
 import { CustomParts3DStage, hasAnyCustomParts3D } from './wardrobeParts3d';
-import { cloneWardrobeData, createEmptyLoadout, type AccessoryLoadout, type AccessoryTabSlot, type CustomCatParts2D } from './wardrobeTypes';
+import {
+  cloneWardrobeData,
+  createEmptyLoadout,
+  type AccessoryLoadout,
+  type AccessoryTabSlot,
+  type CustomCatParts2D,
+  type Sprite2DSpec,
+} from './wardrobeTypes';
+import type { PlazaCharacter3DInput } from './plazaCharacter3d';
 
 export interface Acc3DThumbSpec {
   slot: AccessoryTabSlot;
@@ -46,6 +54,7 @@ type ThumbJob =
       skin: CatSkinConfig;
       loadout: AccessoryLoadout;
       customParts3D?: CustomCatParts2D;
+      plazaCustom3d?: PlazaCharacter3DInput;
       listeners: Set<(dataUrl: string) => void>;
     }
   | {
@@ -54,6 +63,7 @@ type ThumbJob =
       skin: CatSkinConfig;
       loadout: AccessoryLoadout;
       customParts2D?: CustomCatParts2D;
+      sprite2d?: Sprite2DSpec;
       listeners: Set<(dataUrl: string) => void>;
     }
   | {
@@ -398,14 +408,21 @@ async function processQueue(): Promise<void> {
 
           engine.resetOrbit();
           engine.setCatSkin(job.skin);
-          const isNonCat = job.skin.id === 'naiwa' || job.skin.id === 'dafeiyu';
+          engine.setPlazaCustomCharacter(job.plazaCustom3d ?? null);
+          const isOpenChar = Boolean(job.plazaCustom3d);
+          const isNonCat = job.skin.id === 'naiwa' || job.skin.id === 'dafeiyu' || isOpenChar;
           acc.apply(isNonCat ? createEmptyLoadout() : job.loadout);
           await parts.apply(isNonCat ? undefined : job.customParts3D, job.skin);
           engine.resize();
           engine.start();
 
-          if (hasCustomImg || isNonCat) await waitMs(110);
-          if (headsetChanged) {
+          if (job.plazaCustom3d) {
+            await waitMs(job.plazaCustom3d.kind === 'glb_3d' ? 420 : 140);
+            await waitFrames(3);
+          } else if (hasCustomImg || isNonCat) {
+            await waitMs(110);
+          }
+          if (headsetChanged && !isNonCat) {
             await waitMs(420);
             await waitFrames(2);
             lastHeadset3d = nextHeadset;
@@ -415,10 +432,17 @@ async function processQueue(): Promise<void> {
 
           engine.renderSnapshot();
           dataUrl = cropCanvasToThumbWebp(canvas, 160, 0.07);
+          engine.setPlazaCustomCharacter(null);
           engine.stop();
         } else if (job.kind === 'cat2d') {
           const { canvas, engine } = ensure2DEngine();
           const urlsToPreload: string[] = [];
+          if (job.sprite2d?.layers) {
+            for (const ref of Object.values(job.sprite2d.layers)) {
+              const src = ref?.dataUrl || ref?.url;
+              if (src) urlsToPreload.push(src);
+            }
+          }
           if (job.customParts2D) {
             for (const p of Object.values(job.customParts2D)) {
               if (p?.croppedDataUrl) urlsToPreload.push(p.croppedDataUrl);
@@ -436,23 +460,28 @@ async function processQueue(): Promise<void> {
             await Promise.all(urlsToPreload.map(preloadImageUrl));
           }
 
-          const hasParts = Boolean(job.customParts2D && hasAnyCustomParts2D(job.customParts2D));
+          const hasSprite = Boolean(job.sprite2d && Object.keys(job.sprite2d.layers || {}).length > 0);
+          const hasParts = !hasSprite && Boolean(job.customParts2D && hasAnyCustomParts2D(job.customParts2D));
           engine.setCatAppearance(job.skin.id, job.skin);
-          engine.setHeadphones(Boolean(job.loadout.headset));
+          engine.setPlazaSprite2D(hasSprite ? job.sprite2d! : null);
+          engine.setHeadphones(hasSprite ? false : Boolean(job.loadout.headset));
           engine.setNameTag({ enabled: false, name: '' });
-          engine.onAfterRender = () => {
-            const ctx = canvas.getContext('2d');
-            if (!ctx) return;
-            if (hasParts && job.customParts2D) {
-              drawCustomParts2D(ctx, engine, job.customParts2D, job.skin);
-            }
-            drawHeterochromiaEyeOverlay2D(ctx, engine, job.skin);
-            drawAccessories2D(ctx, engine, job.loadout, 0, hasParts);
-          };
+          engine.onAfterRender = hasSprite
+            ? null
+            : () => {
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return;
+                if (hasParts && job.customParts2D) {
+                  drawCustomParts2D(ctx, engine, job.customParts2D, job.skin);
+                }
+                drawHeterochromiaEyeOverlay2D(ctx, engine, job.skin);
+                drawAccessories2D(ctx, engine, job.loadout, 0, hasParts);
+              };
           engine.resize();
           engine.start();
-          await waitFrames(hasParts || urlsToPreload.length > 0 ? 4 : 3);
+          await waitFrames(hasSprite || hasParts || urlsToPreload.length > 0 ? 4 : 3);
           dataUrl = cropCanvasToThumbWebp(canvas, 160, 0.07);
+          engine.setPlazaSprite2D(null);
           engine.stop();
           engine.onAfterRender = null;
         }
@@ -483,6 +512,7 @@ export function enqueueCatThumb3D(
   loadout: AccessoryLoadout,
   customParts3D: CustomCatParts2D | undefined,
   onReady: (dataUrl: string) => void,
+  plazaCustom3d?: PlazaCharacter3DInput,
 ): void {
   const hit = memCache.get(key);
   if (hit) {
@@ -500,6 +530,7 @@ export function enqueueCatThumb3D(
     skin: cloneWardrobeData(skin),
     loadout: cloneWardrobeData(loadout),
     customParts3D: customParts3D ? cloneWardrobeData(customParts3D) : undefined,
+    plazaCustom3d: plazaCustom3d ? cloneWardrobeData(plazaCustom3d) : undefined,
     listeners: new Set([onReady]),
   };
   pendingMap.set(key, job);
@@ -513,6 +544,7 @@ export function enqueueCatThumb2D(
   loadout: AccessoryLoadout,
   customParts2D: CustomCatParts2D | undefined,
   onReady: (dataUrl: string) => void,
+  sprite2d?: Sprite2DSpec,
 ): void {
   const hit = memCache.get(key);
   if (hit) {
@@ -530,6 +562,7 @@ export function enqueueCatThumb2D(
     skin: cloneWardrobeData(skin),
     loadout: cloneWardrobeData(loadout),
     customParts2D: customParts2D ? cloneWardrobeData(customParts2D) : undefined,
+    sprite2d: sprite2d ? cloneWardrobeData(sprite2d) : undefined,
     listeners: new Set([onReady]),
   };
   pendingMap.set(key, job);

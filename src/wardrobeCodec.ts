@@ -5,7 +5,11 @@ import type {
   AccessoryTabSlot,
   CatDimension,
   CustomCatParts2D,
+  Glb3DSpec,
   PlazaAdoptPackage,
+  PlazaCharacterKind,
+  Procedural3DSpec,
+  Sprite2DSpec,
 } from './wardrobeTypes';
 import type { CatSkinConfig } from './catSkins';
 
@@ -49,7 +53,85 @@ async function inflateBytes(input: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(ab);
 }
 
-export function normalizeAdoptPackage(raw: unknown): PlazaAdoptPackage | null {
+function resolvePlazaAssetUrl(rawUrl: string | undefined, assetId: string | undefined, plazaBaseUrl: string): string | undefined {
+  const origin = (() => {
+    try {
+      return new URL(plazaBaseUrl).origin;
+    } catch {
+      return 'https://kurocat.org';
+    }
+  })();
+  const clean = (rawUrl || '').trim();
+  if (clean.startsWith('data:')) return clean;
+  if (clean.startsWith('https://') || clean.startsWith('http://')) return clean;
+  if (clean.startsWith('/')) return `${origin}${clean}`;
+  if (assetId && assetId.trim()) return `${origin}/api/v1/assets/${encodeURIComponent(assetId.trim())}`;
+  return undefined;
+}
+
+async function fetchUrlAsDataUrl(url: string, timeoutMs = 10_000): Promise<string | null> {
+  if (!url || url.startsWith('data:')) return url || null;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    const resp = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(timer);
+    if (!resp.ok) return null;
+    const blob = await resp.blob();
+    const ab = await blob.arrayBuffer();
+    const bytes = new Uint8Array(ab);
+    let bin = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+    }
+    const mime = blob.type || (url.endsWith('.glb') ? 'model/gltf-binary' : 'image/png');
+    return `data:${mime};base64,${btoa(bin)}`;
+  } catch {
+    return null;
+  }
+}
+
+async function hydrateOpenCharacterAssetsOffline(pkg: PlazaAdoptPackage, plazaBaseUrl: string): Promise<PlazaAdoptPackage> {
+  if (pkg.sprite2d && pkg.sprite2d.layers) {
+    const hydratedLayers: Sprite2DSpec['layers'] = {};
+    const entries = Object.entries(pkg.sprite2d.layers);
+    await Promise.all(
+      entries.map(async ([k, ref]) => {
+        if (!ref) return;
+        const absUrl = resolvePlazaAssetUrl(ref.url, ref.assetId, plazaBaseUrl);
+        const dataUrl = ref.dataUrl || (absUrl ? await fetchUrlAsDataUrl(absUrl, 10_000) : null);
+        hydratedLayers[k as keyof Sprite2DSpec['layers']] = {
+          ...ref,
+          ...(absUrl ? { url: absUrl } : {}),
+          ...(dataUrl ? { dataUrl } : {}),
+        };
+      }),
+    );
+    return {
+      ...pkg,
+      sprite2d: {
+        ...pkg.sprite2d,
+        layers: hydratedLayers,
+      },
+    };
+  }
+  if (pkg.glb3d) {
+    const absUrl = resolvePlazaAssetUrl(pkg.glb3d.url, pkg.glb3d.assetId, plazaBaseUrl);
+    const dataUrl = pkg.glb3d.dataUrl || (absUrl ? await fetchUrlAsDataUrl(absUrl, 15_000) : null);
+    return {
+      ...pkg,
+      glb3d: {
+        ...pkg.glb3d,
+        ...(absUrl ? { url: absUrl } : {}),
+        ...(dataUrl ? { dataUrl } : {}),
+      },
+    };
+  }
+  return pkg;
+}
+
+export function normalizeAdoptPackage(raw: unknown, plazaBaseUrl = DEFAULT_PLAZA_BASE_URL): PlazaAdoptPackage | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
   const skin = obj.skin as CatSkinConfig | undefined;
@@ -69,6 +151,60 @@ export function normalizeAdoptPackage(raw: unknown): PlazaAdoptPackage | null {
     obj.customParts3D && typeof obj.customParts3D === 'object' && !Array.isArray(obj.customParts3D)
       ? (obj.customParts3D as CustomCatParts2D)
       : undefined;
+
+  const rawSprite2d =
+    obj.sprite2d && typeof obj.sprite2d === 'object' && !Array.isArray(obj.sprite2d)
+      ? (obj.sprite2d as Sprite2DSpec)
+      : undefined;
+  let sprite2d: Sprite2DSpec | undefined;
+  if (rawSprite2d && rawSprite2d.layers && typeof rawSprite2d.layers === 'object' && Object.keys(rawSprite2d.layers).length > 0) {
+    const normLayers: Sprite2DSpec['layers'] = {};
+    for (const [k, ref] of Object.entries(rawSprite2d.layers)) {
+      if (!ref || typeof ref !== 'object') continue;
+      const absUrl = resolvePlazaAssetUrl(ref.url, ref.assetId, plazaBaseUrl);
+      normLayers[k as keyof Sprite2DSpec['layers']] = {
+        ...ref,
+        ...(absUrl ? { url: absUrl } : {}),
+      };
+    }
+    if (Object.keys(normLayers).length > 0) {
+      sprite2d = { ...rawSprite2d, layers: normLayers };
+    }
+  }
+
+  const rawProc3d =
+    obj.procedural3d && typeof obj.procedural3d === 'object' && !Array.isArray(obj.procedural3d)
+      ? (obj.procedural3d as Procedural3DSpec)
+      : undefined;
+  const procedural3d =
+    rawProc3d && Array.isArray(rawProc3d.primitives) && rawProc3d.primitives.length > 0
+      ? rawProc3d
+      : undefined;
+
+  const rawGlb3d =
+    obj.glb3d && typeof obj.glb3d === 'object' && !Array.isArray(obj.glb3d)
+      ? (obj.glb3d as Glb3DSpec)
+      : undefined;
+  const glb3d: Glb3DSpec | undefined =
+    rawGlb3d && (rawGlb3d.assetId || rawGlb3d.url || rawGlb3d.dataUrl)
+      ? {
+          ...rawGlb3d,
+          ...(resolvePlazaAssetUrl(rawGlb3d.url, rawGlb3d.assetId, plazaBaseUrl)
+            ? { url: resolvePlazaAssetUrl(rawGlb3d.url, rawGlb3d.assetId, plazaBaseUrl) }
+            : {}),
+        }
+      : undefined;
+
+  const rawKind = String(obj.characterKind || obj.kind || '').trim();
+  const characterKind: PlazaCharacterKind =
+    rawKind === 'sprite_2d' || sprite2d
+      ? 'sprite_2d'
+      : rawKind === 'procedural_3d' || procedural3d
+        ? 'procedural_3d'
+        : rawKind === 'glb_3d' || glb3d
+          ? 'glb_3d'
+          : 'parametric_cat';
+
   const hasParts2D = Boolean(customParts2D && Object.keys(customParts2D).length > 0);
   const hasParts3D = Boolean(customParts3D && Object.keys(customParts3D).length > 0);
   const codeMode: CatDimension | null = shortCode.startsWith('KC2D-')
@@ -81,31 +217,40 @@ export function normalizeAdoptPackage(raw: unknown): PlazaAdoptPackage | null {
     ? dimsRaw.filter((d): d is CatDimension => d === '3d' || d === '2d')
     : [];
   const preferredMode: CatDimension =
-    obj.preferredMode === '2d' || obj.preferredMode === '3d'
-      ? obj.preferredMode
-      : codeMode
-        ? codeMode
-        : hasParts3D && !hasParts2D
-          ? '3d'
-          : hasParts2D && !hasParts3D
-            ? '2d'
-            : parsedDims.includes('2d') && !parsedDims.includes('3d')
-              ? '2d'
-              : '3d';
+    characterKind === 'sprite_2d'
+      ? '2d'
+      : characterKind === 'procedural_3d' || characterKind === 'glb_3d'
+        ? '3d'
+        : obj.preferredMode === '2d' || obj.preferredMode === '3d'
+          ? obj.preferredMode
+          : codeMode
+            ? codeMode
+            : hasParts3D && !hasParts2D
+              ? '3d'
+              : hasParts2D && !hasParts3D
+                ? '2d'
+                : parsedDims.includes('2d') && !parsedDims.includes('3d')
+                  ? '2d'
+                  : '3d';
   const dimensions: CatDimension[] =
-    parsedDims.length > 0
-      ? parsedDims
-      : codeMode
-        ? [codeMode]
-        : hasParts3D && !hasParts2D
-          ? ['3d']
-          : hasParts2D && !hasParts3D
-            ? ['2d']
-            : ['3d', '2d'];
+    characterKind === 'sprite_2d'
+      ? ['2d']
+      : characterKind === 'procedural_3d' || characterKind === 'glb_3d'
+        ? ['3d']
+        : parsedDims.length > 0
+          ? parsedDims
+          : codeMode
+            ? [codeMode]
+            : hasParts3D && !hasParts2D
+              ? ['3d']
+              : hasParts2D && !hasParts3D
+                ? ['2d']
+                : ['3d', '2d'];
 
   return {
     schemaVersion: 1,
     kind: 'kurocat_skin_package',
+    characterKind,
     shortCode,
     id,
     title,
@@ -117,6 +262,9 @@ export function normalizeAdoptPackage(raw: unknown): PlazaAdoptPackage | null {
     accessories,
     ...(customParts2D ? { customParts2D } : {}),
     ...(customParts3D ? { customParts3D } : {}),
+    ...(sprite2d ? { sprite2d } : {}),
+    ...(procedural3d ? { procedural3d } : {}),
+    ...(glb3d ? { glb3d } : {}),
   };
 }
 
@@ -205,9 +353,10 @@ export async function resolveAdoptCode(
     clearTimeout(timer);
     if (resp.ok) {
       const data = (await resp.json()) as { ok?: boolean; item?: unknown };
-      const parsed = data.ok ? normalizeAdoptPackage(data.item) : null;
+      const parsed = data.ok ? normalizeAdoptPackage(data.item, base) : null;
       if (parsed) {
-        return { ok: true, pkg: parsed, source: 'plaza' };
+        const hydrated = await hydrateOpenCharacterAssetsOffline(parsed, base);
+        return { ok: true, pkg: hydrated, source: 'plaza' };
       }
     }
   } catch {

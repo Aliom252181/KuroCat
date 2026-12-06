@@ -280,21 +280,25 @@ async function invalidateCatThumb(dim: '3d' | '2d', catId: string): Promise<void
   }
 }
 
-function invalidateChangedSkinThumbs(
+async function invalidateChangedSkinThumbs(
   prevSkins: WardrobeImportedSkin[] | undefined,
   nextSkins: WardrobeImportedSkin[] | undefined,
-): void {
+): Promise<void> {
   if (!prevSkins?.length || !nextSkins?.length) return;
   const prevAccById = new Map<string, string>();
   for (const s of prevSkins) {
     prevAccById.set(s.id, JSON.stringify(s.accessories || {}));
   }
+  const tasks: Promise<void>[] = [];
   for (const s of nextSkins) {
     const prevSig = prevAccById.get(s.id);
     if (prevSig !== undefined && prevSig !== JSON.stringify(s.accessories || {})) {
-      void invalidateCatThumb('3d', s.id);
-      void invalidateCatThumb('2d', s.id);
+      tasks.push(invalidateCatThumb('3d', s.id));
+      tasks.push(invalidateCatThumb('2d', s.id));
     }
+  }
+  if (tasks.length > 0) {
+    await Promise.all(tasks);
   }
 }
 
@@ -372,7 +376,15 @@ async function ensureThumbsForCurrentView(): Promise<void> {
     thumbQueued.add(k);
     void (async () => {
       let assets: WardrobeSkinAssets = {};
-      if (isTauriRuntime && (imp.hasCustomParts2D || imp.hasCustomParts3D || imp.accessories?.customSlotMeta)) {
+      if (
+        isTauriRuntime &&
+        (imp.hasCustomParts2D ||
+          imp.hasCustomParts3D ||
+          imp.hasSprite2D ||
+          imp.hasProcedural3D ||
+          imp.hasGlb3D ||
+          imp.accessories?.customSlotMeta)
+      ) {
         try {
           assets = await invoke<WardrobeSkinAssets>('get_wardrobe_skin_assets', { id: imp.id });
         } catch {
@@ -389,12 +401,28 @@ async function ensureThumbsForCurrentView(): Promise<void> {
         lo.customSticker = assets.customSticker;
       }
       if (dim === '3d') {
-        renderer.enqueueCatThumb3D(k, imp.skin, lo, assets.customParts3D, (url) =>
-          persistAndApplyThumb(k, url),
+        const plaza3d =
+          assets.procedural3d && assets.procedural3d.primitives?.length
+            ? ({ kind: 'procedural_3d', id: imp.id, procedural3d: assets.procedural3d } as const)
+            : assets.glb3d && (assets.glb3d.dataUrl || assets.glb3d.url)
+              ? ({ kind: 'glb_3d', id: imp.id, glb3d: assets.glb3d } as const)
+              : undefined;
+        renderer.enqueueCatThumb3D(
+          k,
+          imp.skin,
+          lo,
+          assets.customParts3D,
+          (url) => persistAndApplyThumb(k, url),
+          plaza3d,
         );
       } else {
-        renderer.enqueueCatThumb2D(k, imp.skin, lo, assets.customParts2D, (url) =>
-          persistAndApplyThumb(k, url),
+        renderer.enqueueCatThumb2D(
+          k,
+          imp.skin,
+          lo,
+          assets.customParts2D,
+          (url) => persistAndApplyThumb(k, url),
+          assets.sprite2d || undefined,
         );
       }
     })();
@@ -534,6 +562,15 @@ function getAllImportedSkinEntries(): WardrobeImportedSkin[] {
 }
 
 function skinMatchesDim(imp: WardrobeImportedSkin, dim: '3d' | '2d'): boolean {
+  if (imp.hasSprite2D || imp.characterKind === 'sprite_2d') return dim === '2d';
+  if (
+    imp.hasProcedural3D ||
+    imp.hasGlb3D ||
+    imp.characterKind === 'procedural_3d' ||
+    imp.characterKind === 'glb_3d'
+  ) {
+    return dim === '3d';
+  }
   if (imp.hasCustomParts3D && !imp.hasCustomParts2D) return dim === '3d';
   if (imp.hasCustomParts2D && !imp.hasCustomParts3D) return dim === '2d';
   if (imp.shortCode.startsWith('KC2D-')) return dim === '2d';
@@ -796,18 +833,25 @@ async function handleImportCode(inputEl: HTMLInputElement, statusEl: HTMLElement
     const pkg = resolved.pkg;
     const has2d = Boolean(pkg.customParts2D && Object.keys(pkg.customParts2D).length > 0);
     const has3d = Boolean(pkg.customParts3D && Object.keys(pkg.customParts3D).length > 0);
+    const hasSprite2D = Boolean(pkg.sprite2d && Object.keys(pkg.sprite2d.layers || {}).length > 0);
+    const hasProcedural3D = Boolean(pkg.procedural3d && (pkg.procedural3d.primitives || []).length > 0);
+    const hasGlb3D = Boolean(pkg.glb3d && (pkg.glb3d.dataUrl || pkg.glb3d.url));
     const entry: WardrobeImportedSkin = {
       id: pkg.id,
       shortCode: pkg.shortCode,
       name: pkg.title,
       author: pkg.author,
       description: pkg.description,
+      characterKind: pkg.characterKind,
       dimensions: pkg.dimensions,
       preferredMode: pkg.preferredMode,
       skin: cloneWardrobeData(pkg.skin),
       accessories: cloneWardrobeData(pkg.accessories),
       hasCustomParts2D: has2d,
       hasCustomParts3D: has3d,
+      hasSprite2D,
+      hasProcedural3D,
+      hasGlb3D,
       importedAt: Math.floor(Date.now() / 1000),
     };
     previewAssetsMap.set(entry.id, {
@@ -815,6 +859,9 @@ async function handleImportCode(inputEl: HTMLInputElement, statusEl: HTMLElement
       customParts3D: pkg.customParts3D,
       customSlotAccessories: pkg.accessories.customSlotAccessories,
       customSticker: pkg.accessories.customSticker,
+      sprite2d: pkg.sprite2d ?? null,
+      procedural3d: pkg.procedural3d ?? null,
+      glb3d: pkg.glb3d ?? null,
     });
     wardrobe.importedSkins = [entry, ...wardrobe.importedSkins.filter((s) => s.id !== entry.id)];
     wardrobe.activeAccessories = cloneWardrobeData(pkg.accessories);
@@ -938,7 +985,14 @@ function renderImportedPresets(): void {
           ...wardrobe,
           activeAccessories: cloneWardrobeData(imp.accessories || createEmptyLoadout()),
           activeAssetSkinId:
-            imp.hasCustomParts2D || imp.hasCustomParts3D || imp.accessories?.customSlotMeta ? imp.id : null,
+            imp.hasCustomParts2D ||
+            imp.hasCustomParts3D ||
+            imp.hasSprite2D ||
+            imp.hasProcedural3D ||
+            imp.hasGlb3D ||
+            imp.accessories?.customSlotMeta
+              ? imp.id
+              : null,
         };
         settings = { ...settings, catBreed: imp.id, renderMode: activeDim };
         syncAll();
@@ -1016,11 +1070,17 @@ function renderImportedPresets(): void {
 
     const subLine = document.createElement('span');
     subLine.className = 'wardrobe-tile-sub';
-    subLine.textContent = imp.hasCustomParts3D
-      ? `3D 贴图 · ${imp.shortCode}`
-      : imp.hasCustomParts2D
-        ? `2D 贴图 · ${imp.shortCode}`
-        : imp.shortCode;
+    subLine.textContent = imp.hasSprite2D
+      ? `2D 角色 · ${imp.shortCode}`
+      : imp.hasProcedural3D
+        ? `3D 积木 · ${imp.shortCode}`
+        : imp.hasGlb3D
+          ? `3D 模型 · ${imp.shortCode}`
+          : imp.hasCustomParts3D
+            ? `3D 贴图 · ${imp.shortCode}`
+            : imp.hasCustomParts2D
+              ? `2D 贴图 · ${imp.shortCode}`
+              : imp.shortCode;
     tile.appendChild(subLine);
 
     importedListEl.appendChild(tile);
@@ -1192,7 +1252,7 @@ function renderImportedAccessories(): void {
         for (const delId of idsToDelete) {
           wardrobe = await invoke<WardrobeState>('delete_wardrobe_accessory', { id: delId });
         }
-        invalidateChangedSkinThumbs(prevSkins, wardrobe.importedSkins);
+        await invalidateChangedSkinThumbs(prevSkins, wardrobe.importedSkins);
         syncAll();
       } catch (err) {
         console.error('Failed to delete accessory:', err);
@@ -1731,10 +1791,10 @@ async function init(): Promise<void> {
     catList = ev.payload;
     syncAll();
   });
-  await listen<WardrobeState>('kuro-wardrobe', (ev) => {
+  await listen<WardrobeState>('kuro-wardrobe', async (ev) => {
     const prevSkins = wardrobe.importedSkins;
     wardrobe = ev.payload;
-    invalidateChangedSkinThumbs(prevSkins, wardrobe.importedSkins);
+    await invalidateChangedSkinThumbs(prevSkins, wardrobe.importedSkins);
     syncAll();
   });
   await listen('kuro-wardrobe-opened', () => {

@@ -160,8 +160,21 @@
             <!-- Locally Imported Skins (hidden completely when user has 0 imported skins) -->
             <div class="inline-imported-skins-wrap hidden" id="inline-imported-skins-wrap">
               <div class="inline-sub-head">
-                <span class="inline-sub-label" data-i18n="menu.inline_imported_skins">本地导入</span>
-                <span class="breed-count-badge" id="inline-imported-skins-count">0</span>
+                <button
+                  type="button"
+                  class="inline-sub-collapse-btn"
+                  id="btn-inline-skins-collapse"
+                  aria-expanded="true"
+                  data-i18n-title="menu.section_toggle_title"
+                  title="展开 / 折叠"
+                >
+                  <span class="inline-sub-label" data-i18n="menu.inline_imported_skins">本地导入</span>
+                  <span class="breed-count-badge" id="inline-imported-skins-count">0</span>
+                  <span class="section-summary-pill hidden" id="inline-imported-skins-summary"></span>
+                  <svg class="inline-sub-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M6 9l6 6 6-6"></path>
+                  </svg>
+                </button>
               </div>
               <div class="inline-imported-chips" id="inline-imported-skins-list"></div>
             </div>

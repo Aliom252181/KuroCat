@@ -100,6 +100,24 @@ function setInlineAccCollapsed(next: boolean): void {
   }
 }
 
+const INLINE_SKINS_COLLAPSED_KEY = 'kurocat_inline_skins_collapsed';
+let inlineSkinsCollapsed = (() => {
+  try {
+    return window.localStorage.getItem(INLINE_SKINS_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+})();
+
+function setInlineSkinsCollapsed(next: boolean): void {
+  inlineSkinsCollapsed = next;
+  try {
+    window.localStorage.setItem(INLINE_SKINS_COLLAPSED_KEY, next ? '1' : '0');
+  } catch {
+    // ignore
+  }
+}
+
 // Cached DOM elements
 const skinDrawerEl = document.getElementById('inline-skin-import-drawer') as HTMLDivElement | null;
 const btnSkinToggleEl = document.getElementById('btn-inline-skin-import-toggle') as HTMLButtonElement | null;
@@ -109,6 +127,8 @@ const btnOpenPlazaEl = document.getElementById('btn-inline-open-plaza') as HTMLB
 const skinStatusEl = document.getElementById('inline-skin-status') as HTMLDivElement | null;
 
 const importedSkinsWrapEl = document.getElementById('inline-imported-skins-wrap') as HTMLDivElement | null;
+const btnSkinsCollapseEl = document.getElementById('btn-inline-skins-collapse') as HTMLButtonElement | null;
+const importedSkinsSummaryEl = document.getElementById('inline-imported-skins-summary') as HTMLSpanElement | null;
 const importedSkinsCountEl = document.getElementById('inline-imported-skins-count') as HTMLSpanElement | null;
 const importedSkinsListEl = document.getElementById('inline-imported-skins-list') as HTMLDivElement | null;
 
@@ -152,6 +172,16 @@ function getActiveDim(): '2d' | '3d' {
   const breedId = host?.getCatBreed();
   if (breedId === 'naiwa') return '3d';
   if (breedId === 'dafeiyu') return '2d';
+  const curImp = (wardrobe.importedSkins || []).find((s) => s.id === breedId);
+  if (curImp?.hasSprite2D || curImp?.characterKind === 'sprite_2d') return '2d';
+  if (
+    curImp?.hasProcedural3D ||
+    curImp?.hasGlb3D ||
+    curImp?.characterKind === 'procedural_3d' ||
+    curImp?.characterKind === 'glb_3d'
+  ) {
+    return '3d';
+  }
   return host?.getRenderMode() === '2d' ? '2d' : '3d';
 }
 
@@ -161,9 +191,20 @@ function accessoryMatchesDim(item: WardrobeImportedAccessory, dim: '2d' | '3d'):
     const src = (wardrobe.importedSkins || []).find((s) => s.id === item.sourceSkinId);
     if (src) {
       if (dim === '2d') {
-        return Boolean(src.hasCustomParts2D) || src.preferredMode === '2d' || (src.dimensions || []).includes('2d');
+        return (
+          Boolean(src.hasSprite2D) ||
+          Boolean(src.hasCustomParts2D) ||
+          src.preferredMode === '2d' ||
+          (src.dimensions || []).includes('2d')
+        );
       }
-      return Boolean(src.hasCustomParts3D) || src.preferredMode === '3d' || (src.dimensions || []).includes('3d');
+      return (
+        Boolean(src.hasProcedural3D) ||
+        Boolean(src.hasGlb3D) ||
+        Boolean(src.hasCustomParts3D) ||
+        src.preferredMode === '3d' ||
+        (src.dimensions || []).includes('3d')
+      );
     }
   }
   return dim === '3d';
@@ -414,7 +455,15 @@ async function toggleImportedAccessory(item: WardrobeImportedAccessory): Promise
 async function editImportedSkinInStudio(imp: WardrobeImportedSkin): Promise<void> {
   try {
     let assets: WardrobeSkinAssets = {};
-    if (host?.isTauri() && (imp.hasCustomParts2D || imp.hasCustomParts3D || imp.accessories?.customSlotMeta)) {
+    if (
+      host?.isTauri() &&
+      (imp.hasCustomParts2D ||
+        imp.hasCustomParts3D ||
+        imp.hasSprite2D ||
+        imp.hasProcedural3D ||
+        imp.hasGlb3D ||
+        imp.accessories?.customSlotMeta)
+    ) {
       assets = await invoke<WardrobeSkinAssets>('get_wardrobe_skin_assets', { id: imp.id }).catch(() => ({}));
     }
     const pkg: PlazaAdoptPackage = {
@@ -519,6 +568,7 @@ async function handleImportCode(inputEl: HTMLInputElement | null, statusEl: HTML
     });
     wardrobe = res.wardrobe;
     inputEl.value = '';
+    if (inlineSkinsCollapsed) setInlineSkinsCollapsed(false);
     showStatus(statusEl, `已导入并穿戴「${res.skin.name}」`, 'ok');
     if (host.onRefreshRequested) {
       await host.onRefreshRequested();
@@ -534,16 +584,27 @@ function renderImportedSkins(): void {
   if (!importedSkinsWrapEl || !importedSkinsListEl) return;
   const list = wardrobe.importedSkins || [];
   importedSkinsWrapEl.classList.toggle('hidden', list.length === 0);
+  importedSkinsWrapEl.classList.toggle('is-collapsed', inlineSkinsCollapsed);
+  btnSkinsCollapseEl?.setAttribute('aria-expanded', inlineSkinsCollapsed ? 'false' : 'true');
   if (importedSkinsCountEl) importedSkinsCountEl.textContent = String(list.length);
+  const activeBreed = host?.getCatBreed() || 'black';
+  if (importedSkinsSummaryEl) {
+    const activeImp = list.find((s) => s.id === activeBreed);
+    const showSummary = inlineSkinsCollapsed && Boolean(activeImp);
+    importedSkinsSummaryEl.textContent = showSummary ? activeImp!.name || activeImp!.skin?.name || activeImp!.id : '';
+    importedSkinsSummaryEl.classList.toggle('hidden', !showSummary);
+  }
   if (list.length === 0) {
     lastRenderedSkinsSig = '';
     importedSkinsListEl.innerHTML = '';
     return;
   }
 
-  const activeBreed = host?.getCatBreed() || 'black';
   const skinsSig = `${activeBreed}|${list
-    .map((imp) => `${imp.id}:${imp.name}:${imp.skin?.furColor || ''}:${imp.hasCustomParts2D ? '2' : imp.preferredMode || '3'}`)
+    .map(
+      (imp) =>
+        `${imp.id}:${imp.name}:${imp.skin?.furColor || ''}:${imp.hasSprite2D ? 's2' : imp.hasProcedural3D ? 'p3' : imp.hasGlb3D ? 'g3' : imp.hasCustomParts2D ? '2' : imp.preferredMode || '3'}`,
+    )
     .join(',')}`;
   if (skinsSig === lastRenderedSkinsSig && importedSkinsListEl.children.length === list.length) {
     return;
@@ -573,7 +634,14 @@ function renderImportedSkins(): void {
 
     const dimTag = document.createElement('span');
     dimTag.className = 'inline-skin-dim-tag';
-    dimTag.textContent = imp.hasCustomParts2D ? '2D' : imp.preferredMode === '2d' ? '2D' : '3D';
+    dimTag.textContent =
+      imp.hasSprite2D || imp.hasCustomParts2D
+        ? '2D'
+        : imp.hasProcedural3D || imp.hasGlb3D
+          ? '3D'
+          : imp.preferredMode === '2d'
+            ? '2D'
+            : '3D';
     mainBtn.appendChild(dimTag);
 
     mainBtn.addEventListener('click', async () => {
@@ -810,6 +878,12 @@ export function initInlineWardrobe(h: InlineWardrobeHost): void {
     } else {
       window.open(url, '_blank', 'noopener');
     }
+  });
+
+  btnSkinsCollapseEl?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setInlineSkinsCollapsed(!inlineSkinsCollapsed);
+    syncInlineWardrobe();
   });
 
   btnAccCollapseEl?.addEventListener('click', (e) => {
