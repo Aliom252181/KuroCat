@@ -1961,6 +1961,22 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         let win7_2d_only = false;
         if (patch.render_mode == "2d" || win7_2d_only) && patch.cat_breed == "naiwa" {
             patch.cat_breed = "black".to_string();
+        } else if win7_2d_only {
+            let is_3d_open = {
+                let w = state.wardrobe.lock().unwrap();
+                w.imported_skins.iter().any(|s| {
+                    s.id == patch.cat_breed
+                        && (s.has_procedural_3d
+                            || s.has_glb_3d
+                            || matches!(
+                                s.character_kind.as_deref(),
+                                Some("procedural_3d") | Some("glb_3d")
+                            ))
+                })
+            };
+            if is_3d_open {
+                patch.cat_breed = "black".to_string();
+            }
         }
         patch.collar_color = config::normalize_collar_color(&patch.collar_color);
         patch.cat_name_tags = config::normalize_cat_name_tags(patch.cat_name_tags);
@@ -3069,6 +3085,31 @@ async fn import_wardrobe_skin(
 ) -> Result<wardrobe::ImportSkinResult, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
+        #[cfg(windows)]
+        if win_needs_win7_ulw() {
+            let is_3d_only_payload = payload
+                .get("characterKind")
+                .and_then(|v| v.as_str())
+                .map(|k| k == "procedural_3d" || k == "glb_3d")
+                .unwrap_or(false)
+                || payload
+                    .get("procedural3d")
+                    .and_then(|v| v.get("primitives"))
+                    .and_then(|p| p.as_array())
+                    .map(|a| !a.is_empty())
+                    .unwrap_or(false)
+                || payload
+                    .get("glb3d")
+                    .and_then(|v| v.as_object())
+                    .map(|m| {
+                        m.get("dataUrl").and_then(|x| x.as_str()).map(|s| !s.is_empty()).unwrap_or(false)
+                            || m.get("url").and_then(|x| x.as_str()).map(|s| !s.is_empty()).unwrap_or(false)
+                    })
+                    .unwrap_or(false);
+            if is_3d_only_payload {
+                return Err("该 3D 开放角色仅支持 3D 模式（Windows 7 兼容模式为 2D 渲染，可导入 2D 贴图角色 KC2D-*）".to_string());
+            }
+        }
         let result = {
             let mut w = state.wardrobe.lock().unwrap();
             wardrobe::import_skin_package(&mut w, payload)?
@@ -3095,8 +3136,8 @@ async fn import_wardrobe_skin(
         handover_stage::cancel(&app);
         tray::sync_checkmarks(&updated_settings);
         let _ = app.emit("kuro-cats", all_cats());
-        let _ = app.emit("kuro-settings", updated_settings);
         let _ = app.emit("kuro-wardrobe", result.wardrobe.clone());
+        let _ = app.emit("kuro-settings", updated_settings);
         Ok(result)
     })
     .await
@@ -3115,8 +3156,25 @@ async fn apply_wardrobe_skin(
             return Err(format!("未找到预设猫咪：{clean_id}"));
         }
         #[cfg(windows)]
-        if win_needs_win7_ulw() && clean_id == "naiwa" {
-            return Err("奶蛙角色仅支持 3D 模式（Windows 7 兼容模式为 2D 渲染）".to_string());
+        if win_needs_win7_ulw() {
+            if clean_id == "naiwa" {
+                return Err("奶蛙角色仅支持 3D 模式（Windows 7 兼容模式为 2D 渲染）".to_string());
+            }
+            let is_3d_open = {
+                let w = state.wardrobe.lock().unwrap();
+                w.imported_skins.iter().any(|s| {
+                    s.id == clean_id
+                        && (s.has_procedural_3d
+                            || s.has_glb_3d
+                            || matches!(
+                                s.character_kind.as_deref(),
+                                Some("procedural_3d") | Some("glb_3d")
+                            ))
+                })
+            };
+            if is_3d_open {
+                return Err("该 3D 开放角色仅支持 3D 模式（Windows 7 兼容模式为 2D 渲染）".to_string());
+            }
         }
 
         let cur_render_mode = {
