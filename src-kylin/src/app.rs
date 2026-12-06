@@ -12,7 +12,7 @@ use crate::config::{
 use crate::gtk_shell::{self, GtkWindowManager, WindowCreateOptions};
 use crate::handover_stage::{self, HandoverStage};
 use crate::linux_webview::{build_linux_input_region_shape, LinuxInputRegionSpec};
-use crate::{game_detect, gamepad, input_hook, mcp, obs, privacy, tray, updater};
+use crate::{game_detect, gamepad, input_hook, mcp, obs, privacy, tray, updater, wardrobe};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -58,6 +58,21 @@ pub fn banner_hit_ry_limit(win_log_h: f64) -> f64 {
     (54.0 / win_log_h.max(1.0)).clamp(0.19, 0.55)
 }
 
+pub fn headroom_banner_hit_height_log(
+    top_offset_log: f64,
+    stage_log_h: f64,
+    peek_edge: &str,
+) -> f64 {
+    let top = top_offset_log.max(0.0);
+    let stage_h = stage_log_h.max(1.0);
+    let stage_band = if peek_edge == "left" || peek_edge == "right" {
+        58.0_f64.max(stage_h * 0.30)
+    } else {
+        58.0_f64.max(banner_hit_ry_limit(stage_h) * stage_h)
+    };
+    (top + stage_band).min(top + stage_h)
+}
+
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct WindowCursorInfo {
@@ -95,16 +110,23 @@ struct PetRuntimeStatus {
 
 pub struct AppState {
     pub settings: Arc<Mutex<AppSettings>>,
+    pub wardrobe: Arc<Mutex<wardrobe::WardrobeState>>,
     pub menu_open: Arc<AtomicBool>,
+    pub wardrobe_open: Arc<AtomicBool>,
     pub menu_anchor_tray: Arc<AtomicBool>,
     pub tail_picker_bounds: Arc<Mutex<Option<TailPickerBounds>>>,
     pub menu_creating: Arc<AtomicBool>,
+    pub wardrobe_creating: Arc<AtomicBool>,
+    pub wardrobe_keep_open: Arc<AtomicBool>,
     pub live_creating: Arc<AtomicBool>,
     pub menu_close_gen: Arc<AtomicU64>,
+    pub wardrobe_close_gen: Arc<AtomicU64>,
     pub menu_opened_at: Arc<Mutex<Instant>>,
+    pub wardrobe_opened_at: Arc<Mutex<Instant>>,
     pub dragging: Arc<AtomicBool>,
     pub mcp_enabled: Arc<AtomicBool>,
     pub update_banner_open: Arc<AtomicBool>,
+    pub headroom_banner_open: Arc<AtomicBool>,
     pub treat_active: Arc<AtomicBool>,
     pub fishing_active: Arc<AtomicBool>,
     pub fishing_snapshot: Mutex<Option<Value>>,
@@ -159,8 +181,12 @@ pub fn set_pet_visible(app: &AppHandle, visible: bool) {
         if visible {
             let was_visible = win.is_visible().unwrap_or(false);
             let menu_was_open = state.menu_open.load(Ordering::Acquire);
+            let wardrobe_was_open = state.wardrobe_open.load(Ordering::Acquire);
             if menu_was_open {
                 *state.menu_opened_at.lock().unwrap() = Instant::now();
+            }
+            if wardrobe_was_open {
+                *state.wardrobe_opened_at.lock().unwrap() = Instant::now();
             }
             let _ = win.show();
             if !was_visible {
@@ -175,6 +201,15 @@ pub fn set_pet_visible(app: &AppHandle, visible: bool) {
                     if menu_win.is_visible().unwrap_or(false) {
                         let _ = menu_win.set_always_on_top(true);
                         let _ = menu_win.set_focus();
+                    }
+                }
+            }
+            if wardrobe_was_open {
+                *state.wardrobe_opened_at.lock().unwrap() = Instant::now();
+                if let Some(w_win) = app.get_webview_window("wardrobe") {
+                    if w_win.is_visible().unwrap_or(false) {
+                        let _ = w_win.set_always_on_top(true);
+                        let _ = w_win.set_focus();
                     }
                 }
             }
@@ -196,26 +231,37 @@ pub fn set_pet_visible(app: &AppHandle, visible: bool) {
 
 fn keep_open_menu_above_pet(app: &AppHandle) {
     let state = app.state::<AppState>();
-    if !state.menu_open.load(Ordering::Acquire) {
+    let menu_on = state.menu_open.load(Ordering::Acquire);
+    let wardrobe_on = state.wardrobe_open.load(Ordering::Acquire);
+    if !menu_on && !wardrobe_on {
         return;
     }
-    let Some(menu_win) = app.get_webview_window("menu") else {
-        return;
-    };
-    if !menu_win.is_visible().unwrap_or(false) {
-        return;
+    if menu_on {
+        *state.menu_opened_at.lock().unwrap() = Instant::now();
     }
-    *state.menu_opened_at.lock().unwrap() = Instant::now();
+    if wardrobe_on {
+        *state.wardrobe_opened_at.lock().unwrap() = Instant::now();
+    }
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         let state = handle.state::<AppState>();
-        if !state.menu_open.load(Ordering::Acquire) {
-            return;
+        if state.menu_open.load(Ordering::Acquire) {
+            if let Some(w) = handle.get_webview_window("menu") {
+                if w.is_visible().unwrap_or(false) {
+                    *state.menu_opened_at.lock().unwrap() = Instant::now();
+                    let _ = w.set_always_on_top(true);
+                    let _ = w.set_focus();
+                }
+            }
         }
-        if let Some(w) = handle.get_webview_window("menu") {
-            *state.menu_opened_at.lock().unwrap() = Instant::now();
-            let _ = w.set_always_on_top(true);
-            let _ = w.set_focus();
+        if state.wardrobe_open.load(Ordering::Acquire) {
+            if let Some(w) = handle.get_webview_window("wardrobe") {
+                if w.is_visible().unwrap_or(false) {
+                    *state.wardrobe_opened_at.lock().unwrap() = Instant::now();
+                    let _ = w.set_always_on_top(true);
+                    let _ = w.set_focus();
+                }
+            }
         }
     });
 }
@@ -563,18 +609,24 @@ fn tray_menu_geometry(app: &AppHandle, anchor: (i32, i32)) -> Option<(i32, i32, 
 }
 
 fn reposition_context_menu_if_open(app: &AppHandle) {
-    if app.state::<AppState>().menu_anchor_tray.load(Ordering::Acquire) {
-        return;
+    let tray_anchored = app.state::<AppState>().menu_anchor_tray.load(Ordering::Acquire);
+    if !tray_anchored {
+        if let Some(menu_win) = app.get_webview_window("menu") {
+            if menu_win.is_visible().unwrap_or(false) {
+                if let Some((mx, my, lw, lh)) = side_menu_geometry(app, None) {
+                    let _ = menu_win.set_logical_size(LogicalSize::new(lw, lh));
+                    let _ = menu_win.set_position(PhysicalPosition::new(mx, my));
+                }
+            }
+        }
     }
-    let Some(menu_win) = app.get_webview_window("menu") else {
-        return;
-    };
-    if !menu_win.is_visible().unwrap_or(false) {
-        return;
-    }
-    if let Some((mx, my, lw, lh)) = side_menu_geometry(app, None) {
-        let _ = menu_win.set_logical_size(LogicalSize::new(lw, lh));
-        let _ = menu_win.set_position(PhysicalPosition::new(mx, my));
+    if let Some(w_win) = app.get_webview_window("wardrobe") {
+        if w_win.is_visible().unwrap_or(false) {
+            if let Some((mx, my, lw, lh)) = side_menu_geometry(app, None) {
+                let _ = w_win.set_logical_size(LogicalSize::new(lw, lh));
+                let _ = w_win.set_position(PhysicalPosition::new(mx, my));
+            }
+        }
     }
 }
 
@@ -637,7 +689,9 @@ fn start_periodic_memory_trim(app: AppHandle) {
                 }
                 let state = app.state::<AppState>();
                 let menu_open = state.menu_open.load(Ordering::Acquire)
-                    || state.menu_creating.load(Ordering::Acquire);
+                    || state.menu_creating.load(Ordering::Acquire)
+                    || state.wardrobe_open.load(Ordering::Acquire)
+                    || state.wardrobe_creating.load(Ordering::Acquire);
                 let dragging = state.dragging.load(Ordering::Acquire);
                 let recent_input =
                     input_hook::has_recent_key_or_click(PERIODIC_WEBVIEW_TRIM_INPUT_QUIET_MS);
@@ -703,6 +757,7 @@ fn open_context_menu_with_anchor(
     tray_anchor: Option<(i32, i32)>,
     visual_bounds: Option<VisualHorizontalBounds>,
 ) -> Result<(), String> {
+    close_wardrobe_window(app);
     let (geom, anchored_to_tray) = match tray_anchor {
         Some(anchor) => match tray_menu_geometry(app, anchor) {
             Some(g) => (Some(g), true),
@@ -788,10 +843,118 @@ pub fn close_context_menu(app: &AppHandle) {
     if let Some(menu_win) = app.get_webview_window("menu") {
         let _ = menu_win.hide();
     }
-    app.state::<AppState>()
-        .menu_open
-        .store(false, Ordering::Relaxed);
+    let state = app.state::<AppState>();
+    state.menu_open.store(false, Ordering::Release);
+    state.wardrobe_keep_open.store(false, Ordering::Release);
     schedule_side_menu_idle_destroy(app.clone());
+}
+
+fn schedule_wardrobe_idle_destroy(app: AppHandle) {
+    let gen = app
+        .state::<AppState>()
+        .wardrobe_close_gen
+        .fetch_add(1, Ordering::AcqRel)
+        + 1;
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(SIDE_MENU_IDLE_DESTROY_SECS));
+        if APP_SHUTTING_DOWN.load(Ordering::Acquire) {
+            return;
+        }
+        let state = app.state::<AppState>();
+        if state.wardrobe_open.load(Ordering::Acquire)
+            || state.wardrobe_creating.load(Ordering::Acquire)
+            || state.wardrobe_close_gen.load(Ordering::Acquire) != gen
+        {
+            return;
+        }
+        let handle = app.clone();
+        let destroyed = gtk_shell::dispatch_main_sync(move || {
+            if APP_SHUTTING_DOWN.load(Ordering::Acquire) {
+                return false;
+            }
+            let state = handle.state::<AppState>();
+            let should_destroy = !state.wardrobe_open.load(Ordering::Acquire)
+                && !state.wardrobe_creating.load(Ordering::Acquire)
+                && state.wardrobe_close_gen.load(Ordering::Acquire) == gen;
+            if should_destroy {
+                if let Some(w_win) = handle.get_webview_window("wardrobe") {
+                    let _ = w_win.destroy();
+                    return true;
+                }
+            }
+            false
+        });
+        if destroyed && !APP_SHUTTING_DOWN.load(Ordering::Acquire) {
+            std::thread::sleep(Duration::from_millis(250));
+            trim_kylin_memory(true);
+        }
+    });
+}
+
+pub fn close_wardrobe_window(app: &AppHandle) {
+    if let Some(w_win) = app.get_webview_window("wardrobe") {
+        let _ = w_win.hide();
+    }
+    let state = app.state::<AppState>();
+    state.wardrobe_open.store(false, Ordering::Release);
+    state.wardrobe_keep_open.store(false, Ordering::Release);
+    schedule_wardrobe_idle_destroy(app.clone());
+}
+
+pub fn open_wardrobe_window(
+    app: &AppHandle,
+    visual_bounds: Option<VisualHorizontalBounds>,
+) -> Result<(), String> {
+    close_context_menu(app);
+    let Some((mx, my, lw, lh)) = side_menu_geometry(app, visual_bounds) else {
+        return Err("wardrobe_geometry returned None".into());
+    };
+    let state = app.state::<AppState>();
+    state.wardrobe_close_gen.fetch_add(1, Ordering::AcqRel);
+
+    if app.get_webview_window("wardrobe").is_none() {
+        if state
+            .wardrobe_creating
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+        {
+            return Ok(());
+        }
+        let url = state.bridge.page_url("wardrobe.html");
+        let init_script = state.bridge.build_init_script("wardrobe");
+        let res = state.win_mgr.create_window(WindowCreateOptions {
+            label: "wardrobe".to_string(),
+            title: "KuroCat Wardrobe".to_string(),
+            url,
+            init_script,
+            icon_path: state.icon_path.clone(),
+            width: lw.round() as i32,
+            height: lh.round() as i32,
+            decorated: false,
+            resizable: false,
+            transparent: true,
+            always_on_top: true,
+            skip_taskbar: true,
+            accept_focus: true,
+            initial_visible: false,
+        });
+        state.wardrobe_creating.store(false, Ordering::Release);
+        res.map_err(|e| e.to_string())?;
+    }
+
+    *state.wardrobe_opened_at.lock().unwrap() = Instant::now();
+    state.wardrobe_open.store(true, Ordering::Release);
+
+    if let Some(w_win) = app.get_webview_window("wardrobe") {
+        let _ = w_win.set_position(PhysicalPosition::new(mx, my));
+        let _ = w_win.set_logical_size(LogicalSize::new(lw, lh));
+        let _ = w_win.set_always_on_top(true);
+        let _ = w_win.show();
+        let _ = w_win.set_position(PhysicalPosition::new(mx, my));
+        let _ = w_win.set_focus();
+    }
+    let _ = app.emit("kuro-wardrobe-opened", ());
+    Ok(())
 }
 
 pub fn sync_live_capture_window(app: &AppHandle, enabled: bool, layout: &str) {
@@ -873,7 +1036,7 @@ pub fn trigger_treat_feed_internal(app: &AppHandle, flavor: Option<String>) {
     let state = app.state::<AppState>();
     let resolved_flavor = {
         let mut s = state.settings.lock().unwrap();
-        if s.cat_breed == "dafeiyu" {
+        if crate::cats::is_non_cat_breed(&s.cat_breed) {
             state.treat_active.store(false, Ordering::Relaxed);
             return;
         }
@@ -912,8 +1075,8 @@ fn should_cancel_handover_stage_on_settings_change(
     if *prev == next_ignoring_breed
         && next.lao_wu_handover
         && next.render_mode != "2d"
-        && next.cat_breed != "dafeiyu"
-        && prev.cat_breed != "dafeiyu"
+        && !crate::cats::is_non_cat_breed(&next.cat_breed)
+        && !crate::cats::is_non_cat_breed(&prev.cat_breed)
     {
         return false;
     }
@@ -949,6 +1112,9 @@ pub fn update_settings(app: &AppHandle, mut patch: AppSettings) -> AppSettings {
     patch.tail_key_mode = normalize_tail_key_mode(&patch.tail_key_mode);
     patch.tail_key_ids = normalize_tail_key_ids(&patch.tail_key_ids);
     patch.render_mode = config::normalize_render_mode(&patch.render_mode);
+    if patch.render_mode == "2d" && patch.cat_breed == "naiwa" {
+        patch.cat_breed = "black".to_string();
+    }
     patch.collar_color = config::normalize_collar_color(&patch.collar_color);
     patch.cat_name_tags = config::normalize_cat_name_tags(patch.cat_name_tags);
     patch.headphone_mode = config::normalize_headphone_mode(&patch.headphone_mode);
@@ -2277,7 +2443,8 @@ fn start_hit_test_loop(app: AppHandle) {
                         s.yield_on_fullscreen,
                         s.keyboard_layout.clone(),
                         s.scale,
-                        s.render_mode == "2d" || s.cat_breed == "dafeiyu",
+                        s.cat_breed == "dafeiyu"
+                            || (s.render_mode == "2d" && s.cat_breed != "naiwa"),
                         s.eye_gaze_mode == "window",
                     )
                 };
@@ -2298,8 +2465,10 @@ fn start_hit_test_loop(app: AppHandle) {
                     _ => "none",
                 };
                 let is_drag = state.dragging.load(Ordering::Acquire);
-                let is_menu = state.menu_open.load(Ordering::Acquire);
+                let is_menu = state.menu_open.load(Ordering::Acquire)
+                    || state.wardrobe_open.load(Ordering::Acquire);
                 let is_banner = state.update_banner_open.load(Ordering::Acquire);
+                let is_headroom_banner = state.headroom_banner_open.load(Ordering::Acquire);
                 let is_treat = state.treat_active.load(Ordering::Acquire);
                 let is_fishing = state.fishing_active.load(Ordering::Acquire);
                 let picker_bounds = *state.tail_picker_bounds.lock().unwrap();
@@ -2413,6 +2582,7 @@ fn start_hit_test_loop(app: AppHandle) {
                     scale_millis: (scale.clamp(0.20, 1.50) * 1000.0).round() as u16,
                     peek_edge: peek_static,
                     banner_open: is_banner,
+                    headroom_banner_open: is_headroom_banner,
                     top_offset_log,
                     left_offset_log,
                     right_offset_log,
@@ -2466,9 +2636,20 @@ fn start_hit_test_loop(app: AppHandle) {
                 } else {
                     inside_pet
                 };
+                let over_headroom_banner = is_headroom_banner
+                    && cx >= win_x
+                    && cx <= win_x + (win_w as i32)
+                    && cy >= win_y
+                    && (cy - win_y) as f64
+                        <= headroom_banner_hit_height_log(
+                            f64::from(ins.top) / sf.max(0.1),
+                            stage_log_h_f,
+                            peek_static,
+                        ) * sf;
                 let hover_fade_suppressed = is_drag
                     || is_menu
                     || is_banner
+                    || over_headroom_banner
                     || is_treat
                     || is_fishing
                     || picker_bounds.is_some();
@@ -2564,6 +2745,7 @@ fn start_hit_test_loop(app: AppHandle) {
 
                 let near = (-0.15..=1.15).contains(&rx) && (-0.15..=1.15).contains(&ry);
                 sleep_ms = if near
+                    || over_headroom_banner
                     || is_drag
                     || is_menu
                     || is_treat
@@ -2607,6 +2789,8 @@ pub fn dispatch_ipc_command(app: &AppHandle, label: &str, cmd: &str, args: Value
                 close_live_capture_window(app);
             } else if target == "menu" {
                 close_context_menu(app);
+            } else if target == "wardrobe" {
+                close_wardrobe_window(app);
             } else if target == "main" {
                 quit_app(app);
             }
@@ -2752,6 +2936,7 @@ pub fn dispatch_ipc_command(app: &AppHandle, label: &str, cmd: &str, args: Value
         "open_context_menu" => {
             let visual_bounds = args
                 .get("visualBounds")
+                .or_else(|| args.get("visual_bounds"))
                 .cloned()
                 .and_then(|v| serde_json::from_value::<VisualHorizontalBounds>(v).ok());
             match open_context_menu(app, visual_bounds) {
@@ -2761,6 +2946,268 @@ pub fn dispatch_ipc_command(app: &AppHandle, label: &str, cmd: &str, args: Value
         }
         "close_context_menu" => {
             close_context_menu(app);
+            json_ok(Value::Null)
+        }
+        "open_wardrobe_window" => {
+            let visual_bounds = args
+                .get("visualBounds")
+                .or_else(|| args.get("visual_bounds"))
+                .cloned()
+                .and_then(|v| serde_json::from_value::<VisualHorizontalBounds>(v).ok());
+            match open_wardrobe_window(app, visual_bounds) {
+                Ok(()) => json_ok(Value::Null),
+                Err(e) => IpcReply::Error(e),
+            }
+        }
+        "close_wardrobe_window" => {
+            close_wardrobe_window(app);
+            json_ok(Value::Null)
+        }
+        "get_wardrobe_state" => {
+            let w = state.wardrobe.lock().unwrap().clone();
+            IpcReply::Json(serde_json::to_string(&w).unwrap_or_else(|_| "{}".into()))
+        }
+        "get_wardrobe_skin_assets" => {
+            let id = args.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let assets = wardrobe::load_skin_assets(id);
+            IpcReply::Json(serde_json::to_string(&assets).unwrap_or_else(|_| "{}".into()))
+        }
+        "import_wardrobe_skin" => {
+            let payload = args.get("payload").cloned().unwrap_or(Value::Null);
+            let result = {
+                let mut w = state.wardrobe.lock().unwrap();
+                match wardrobe::import_skin_package(&mut w, payload) {
+                    Ok(res) => res,
+                    Err(e) => return IpcReply::Error(e),
+                }
+            };
+            let updated_settings = {
+                let mut s = state.settings.lock().unwrap();
+                s.cat_breed = result.skin.id.clone();
+                if (result.skin.has_custom_parts_2d && !result.skin.has_custom_parts_3d)
+                    || result.skin.preferred_mode == "2d"
+                {
+                    s.render_mode = "2d".to_string();
+                } else if result.skin.preferred_mode == "3d" {
+                    s.render_mode = "3d".to_string();
+                }
+                save_settings(&s);
+                s.clone()
+            };
+            handover_stage::cancel(app);
+            tray::sync_tray_from_app(app);
+            let _ = app.emit("kuro-cats", all_cats());
+            let _ = app.emit("kuro-settings", updated_settings);
+            let _ = app.emit("kuro-wardrobe", result.wardrobe.clone());
+            IpcReply::Json(serde_json::to_string(&result).unwrap_or_else(|_| "{}".into()))
+        }
+        "apply_wardrobe_skin" => {
+            let id = args.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let clean_id = sanitize_cat_id(id);
+            if !cat_exists(&clean_id) {
+                return IpcReply::Error(format!("未找到预设猫咪：{clean_id}"));
+            }
+            let (wardrobe_snap, force_mode) = {
+                let mut w = state.wardrobe.lock().unwrap();
+                if let Some(imp) = w.imported_skins.iter().find(|s| s.id == clean_id).cloned() {
+                    w.active_accessories = imp.accessories.clone();
+                    let has_assets = imp.has_custom_parts_2d
+                        || imp.has_custom_parts_3d
+                        || imp
+                            .accessories
+                            .get("customSlotMeta")
+                            .and_then(|v| v.as_object())
+                            .map(|m| !m.is_empty())
+                            .unwrap_or(false)
+                        || wardrobe::skin_assets_path(&imp.id).is_file();
+                    w.active_asset_skin_id = if has_assets {
+                        Some(imp.id.clone())
+                    } else {
+                        None
+                    };
+                    let _ = wardrobe::save_wardrobe_state(&w);
+                    let mode = if (imp.has_custom_parts_2d && !imp.has_custom_parts_3d)
+                        || imp.preferred_mode == "2d"
+                    {
+                        Some("2d".to_string())
+                    } else if imp.preferred_mode == "3d" {
+                        Some("3d".to_string())
+                    } else if imp.dimensions.len() == 1 && imp.dimensions[0] == "2d" {
+                        Some("2d".to_string())
+                    } else if imp.dimensions.len() == 1 && imp.dimensions[0] == "3d" {
+                        Some("3d".to_string())
+                    } else {
+                        None
+                    };
+                    (w.clone(), mode)
+                } else {
+                    w.active_accessories = wardrobe::empty_accessories();
+                    w.active_asset_skin_id = None;
+                    let _ = wardrobe::save_wardrobe_state(&w);
+                    let mode = if clean_id == "naiwa" {
+                        Some("3d".to_string())
+                    } else {
+                        None
+                    };
+                    (w.clone(), mode)
+                }
+            };
+            let updated_settings = {
+                let mut s = state.settings.lock().unwrap();
+                s.cat_breed = clean_id;
+                if let Some(m) = force_mode {
+                    s.render_mode = m;
+                }
+                save_settings(&s);
+                s.clone()
+            };
+            handover_stage::cancel(app);
+            tray::sync_tray_from_app(app);
+            let _ = app.emit("kuro-settings", updated_settings.clone());
+            let _ = app.emit("kuro-wardrobe", wardrobe_snap.clone());
+            IpcReply::Json(
+                serde_json::to_string(&(updated_settings, wardrobe_snap))
+                    .unwrap_or_else(|_| "[]".into()),
+            )
+        }
+        "delete_wardrobe_skin" => {
+            let id = args.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let clean_id = sanitize_cat_id(id);
+            let wardrobe_snap = {
+                let mut w = state.wardrobe.lock().unwrap();
+                if let Err(e) = wardrobe::delete_imported_skin(&mut w, &clean_id) {
+                    return IpcReply::Error(e);
+                }
+                w.clone()
+            };
+            let updated_settings = {
+                let mut s = state.settings.lock().unwrap();
+                if s.cat_breed == clean_id {
+                    s.cat_breed = "black".to_string();
+                    save_settings(&s);
+                }
+                s.clone()
+            };
+            tray::sync_tray_from_app(app);
+            let _ = app.emit("kuro-cats", all_cats());
+            let _ = app.emit("kuro-settings", updated_settings.clone());
+            let _ = app.emit("kuro-wardrobe", wardrobe_snap.clone());
+            IpcReply::Json(
+                serde_json::to_string(&(updated_settings, wardrobe_snap))
+                    .unwrap_or_else(|_| "[]".into()),
+            )
+        }
+        "set_active_wardrobe_accessories" => {
+            let accessories = args.get("accessories").cloned().unwrap_or(Value::Null);
+            let asset_skin_id = args
+                .get("assetSkinId")
+                .or_else(|| args.get("asset_skin_id"))
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
+            let persist_to_skin = args
+                .get("persistToSkin")
+                .or_else(|| args.get("persist_to_skin"))
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let (active_breed, active_dim) = {
+                let s = state.settings.lock().unwrap();
+                (s.cat_breed.clone(), s.render_mode.clone())
+            };
+            let wardrobe_snap = {
+                let mut w = state.wardrobe.lock().unwrap();
+                w.active_accessories = wardrobe::strip_heavy_accessory_fields(&accessories);
+                if asset_skin_id.is_some() {
+                    w.active_asset_skin_id = asset_skin_id;
+                }
+                wardrobe::sync_adjusted_accessories(
+                    &mut w,
+                    &active_breed,
+                    &active_dim,
+                    persist_to_skin,
+                );
+                if let Err(e) = wardrobe::save_wardrobe_state(&w) {
+                    return IpcReply::Error(e);
+                }
+                w.clone()
+            };
+            let _ = app.emit("kuro-wardrobe", wardrobe_snap.clone());
+            IpcReply::Json(serde_json::to_string(&wardrobe_snap).unwrap_or_else(|_| "{}".into()))
+        }
+        "import_wardrobe_accessory" => {
+            let payload = args.get("payload").cloned().unwrap_or(Value::Null);
+            let equip = args.get("equip").and_then(|v| v.as_bool()).unwrap_or(true);
+            let result = {
+                let mut w = state.wardrobe.lock().unwrap();
+                match wardrobe::import_single_accessory(&mut w, payload, equip) {
+                    Ok(res) => res,
+                    Err(e) => return IpcReply::Error(e),
+                }
+            };
+            let _ = app.emit("kuro-wardrobe", result.wardrobe.clone());
+            IpcReply::Json(serde_json::to_string(&result).unwrap_or_else(|_| "{}".into()))
+        }
+        "delete_wardrobe_accessory" => {
+            let id = args.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let wardrobe_snap = {
+                let mut w = state.wardrobe.lock().unwrap();
+                if let Err(e) = wardrobe::delete_imported_accessory(&mut w, id) {
+                    return IpcReply::Error(e);
+                }
+                w.clone()
+            };
+            let _ = app.emit("kuro-wardrobe", wardrobe_snap.clone());
+            IpcReply::Json(serde_json::to_string(&wardrobe_snap).unwrap_or_else(|_| "{}".into()))
+        }
+        "set_wardrobe_keep_open" => {
+            let keep = args.get("keep").and_then(|v| v.as_bool()).unwrap_or(false);
+            state.wardrobe_keep_open.store(keep, Ordering::Release);
+            json_ok(Value::Null)
+        }
+        "get_wardrobe_thumbs" => {
+            let keys: Vec<String> = args
+                .get("keys")
+                .and_then(|v| serde_json::from_value(v.clone()).ok())
+                .unwrap_or_default();
+            let mut out = std::collections::HashMap::new();
+            for key in keys.into_iter().take(128) {
+                if let Some(url) = wardrobe::load_thumb_data_url(&key) {
+                    out.insert(key, url);
+                }
+            }
+            IpcReply::Json(serde_json::to_string(&out).unwrap_or_else(|_| "{}".into()))
+        }
+        "save_wardrobe_thumb" => {
+            let key = args.get("key").and_then(|v| v.as_str()).unwrap_or("");
+            let data_url = args
+                .get("dataUrl")
+                .or_else(|| args.get("data_url"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            match wardrobe::save_thumb_data_url(key, data_url) {
+                Ok(()) => json_ok(Value::Null),
+                Err(e) => IpcReply::Error(e),
+            }
+        }
+        "delete_wardrobe_thumb_prefix" => {
+            let prefix = args.get("prefix").and_then(|v| v.as_str()).unwrap_or("");
+            wardrobe::delete_thumbs_with_prefix(prefix);
+            json_ok(Value::Null)
+        }
+        "open_plaza_url" => {
+            let trimmed = args
+                .get("url")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim();
+            if !(trimmed.starts_with("http://127.0.0.1")
+                || trimmed.starts_with("http://localhost")
+                || trimmed.starts_with("https://"))
+            {
+                return IpcReply::Error(
+                    "仅允许打开 http://127.0.0.1、http://localhost 或 https:// 链接".to_string(),
+                );
+            }
+            updater::open_url_in_browser(trimmed);
             json_ok(Value::Null)
         }
         "close_live_capture_window" => {
@@ -2880,6 +3327,7 @@ pub fn dispatch_ipc_command(app: &AppHandle, label: &str, cmd: &str, args: Value
             let payload = args.get("payload").cloned().unwrap_or(Value::Null);
             let exclude_main = args
                 .get("excludeMain")
+                .or_else(|| args.get("exclude_main"))
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
             obs::broadcast_pet_interaction(&payload);
@@ -2936,6 +3384,7 @@ pub fn dispatch_ipc_command(app: &AppHandle, label: &str, cmd: &str, args: Value
         "save_tail_picker_selection" => {
             let key_ids: Vec<String> = args
                 .get("keyIds")
+                .or_else(|| args.get("key_ids"))
                 .and_then(|v| serde_json::from_value(v.clone()).ok())
                 .unwrap_or_default();
             let mut updated = {
@@ -2965,6 +3414,7 @@ pub fn dispatch_ipc_command(app: &AppHandle, label: &str, cmd: &str, args: Value
             if dragging {
                 handover_stage::cancel(app);
                 close_context_menu(app);
+                close_wardrobe_window(app);
             }
             state.dragging.store(dragging, Ordering::Release);
             json_ok(Value::Null)
@@ -3007,6 +3457,11 @@ pub fn dispatch_ipc_command(app: &AppHandle, label: &str, cmd: &str, args: Value
             state.update_banner_open.store(open, Ordering::Relaxed);
             json_ok(Value::Null)
         }
+        "set_headroom_banner_open" => {
+            let open = args.get("open").and_then(|v| v.as_bool()).unwrap_or(false);
+            state.headroom_banner_open.store(open, Ordering::Relaxed);
+            json_ok(Value::Null)
+        }
         "get_cached_update_info" => {
             let info = updater::get_cached_update_info();
             IpcReply::Json(serde_json::to_string(&info).unwrap_or_else(|_| "null".into()))
@@ -3032,7 +3487,11 @@ pub fn dispatch_ipc_command(app: &AppHandle, label: &str, cmd: &str, args: Value
             json_ok(Value::Null)
         }
         "begin_handover_stage" => {
-            let stage_id = args.get("stageId").and_then(|v| v.as_u64()).unwrap_or(0);
+            let stage_id = args
+                .get("stageId")
+                .or_else(|| args.get("stage_id"))
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0);
             match tauri::async_runtime::block_on(handover_stage::begin_handover_stage(
                 app.clone(),
                 stage_id,
@@ -3042,7 +3501,11 @@ pub fn dispatch_ipc_command(app: &AppHandle, label: &str, cmd: &str, args: Value
             }
         }
         "end_handover_stage" => {
-            let stage_id = args.get("stageId").and_then(|v| v.as_u64()).unwrap_or(0);
+            let stage_id = args
+                .get("stageId")
+                .or_else(|| args.get("stage_id"))
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0);
             match tauri::async_runtime::block_on(handover_stage::end_handover_stage(
                 app.clone(),
                 stage_id,
@@ -3054,10 +3517,17 @@ pub fn dispatch_ipc_command(app: &AppHandle, label: &str, cmd: &str, args: Value
         "set_agent_bubble_headroom" => {
             let requested_log = args
                 .get("requestedLog")
+                .or_else(|| args.get("requested_log"))
                 .and_then(|v| v.as_f64())
                 .unwrap_or(0.0);
-            let requested_horiz_log = args.get("requestedHorizLog").and_then(|v| v.as_f64());
-            let expected_epoch = args.get("expectedEpoch").and_then(|v| v.as_u64());
+            let requested_horiz_log = args
+                .get("requestedHorizLog")
+                .or_else(|| args.get("requested_horiz_log"))
+                .and_then(|v| v.as_f64());
+            let expected_epoch = args
+                .get("expectedEpoch")
+                .or_else(|| args.get("expected_epoch"))
+                .and_then(|v| v.as_u64());
             match tauri::async_runtime::block_on(bubble_headroom::set_agent_bubble_headroom(
                 app.clone(),
                 requested_log,
@@ -3083,16 +3553,40 @@ pub fn dispatch_ipc_command(app: &AppHandle, label: &str, cmd: &str, args: Value
 
 pub fn handle_window_event(app: &AppHandle, label: &str, kind: i32) -> bool {
     match (label, kind) {
+        ("menu" | "wardrobe", gtk_shell::WIN_EVENT_FOCUS_IN) => {
+            app.state::<AppState>()
+                .wardrobe_keep_open
+                .store(false, Ordering::Release);
+            false
+        }
         ("menu", gtk_shell::WIN_EVENT_FOCUS_OUT) => {
             let state = app.state::<AppState>();
             let elapsed = state.menu_opened_at.lock().unwrap().elapsed();
-            if state.menu_open.load(Ordering::Acquire) && elapsed >= Duration::from_millis(360) {
+            if state.menu_open.load(Ordering::Acquire)
+                && !state.wardrobe_keep_open.load(Ordering::Acquire)
+                && elapsed >= Duration::from_millis(360)
+            {
                 close_context_menu(app);
             }
             false
         }
         ("menu", gtk_shell::WIN_EVENT_CLOSE_REQUESTED) => {
             close_context_menu(app);
+            true
+        }
+        ("wardrobe", gtk_shell::WIN_EVENT_FOCUS_OUT) => {
+            let state = app.state::<AppState>();
+            let elapsed = state.wardrobe_opened_at.lock().unwrap().elapsed();
+            if state.wardrobe_open.load(Ordering::Acquire)
+                && !state.wardrobe_keep_open.load(Ordering::Acquire)
+                && elapsed >= Duration::from_millis(360)
+            {
+                close_wardrobe_window(app);
+            }
+            false
+        }
+        ("wardrobe", gtk_shell::WIN_EVENT_CLOSE_REQUESTED) => {
+            close_wardrobe_window(app);
             true
         }
         ("live", gtk_shell::WIN_EVENT_CLOSE_REQUESTED) => {
@@ -3183,16 +3677,23 @@ pub fn run_kylin_app() -> Result<(), String> {
     app.manage(BubbleHeadroom::default());
     app.manage(AppState {
         settings: settings_arc.clone(),
+        wardrobe: Arc::new(Mutex::new(wardrobe::load_wardrobe_state())),
         menu_open: Arc::new(AtomicBool::new(false)),
+        wardrobe_open: Arc::new(AtomicBool::new(false)),
         menu_anchor_tray: Arc::new(AtomicBool::new(false)),
         tail_picker_bounds: Arc::new(Mutex::new(None)),
         menu_creating: Arc::new(AtomicBool::new(false)),
+        wardrobe_creating: Arc::new(AtomicBool::new(false)),
+        wardrobe_keep_open: Arc::new(AtomicBool::new(false)),
         live_creating: Arc::new(AtomicBool::new(false)),
         menu_close_gen: Arc::new(AtomicU64::new(0)),
+        wardrobe_close_gen: Arc::new(AtomicU64::new(0)),
         menu_opened_at: Arc::new(Mutex::new(Instant::now())),
+        wardrobe_opened_at: Arc::new(Mutex::new(Instant::now() - Duration::from_secs(10))),
         dragging: Arc::new(AtomicBool::new(false)),
         mcp_enabled: mcp_enabled_arc.clone(),
         update_banner_open: Arc::new(AtomicBool::new(false)),
+        headroom_banner_open: Arc::new(AtomicBool::new(false)),
         treat_active: Arc::new(AtomicBool::new(false)),
         fishing_active: Arc::new(AtomicBool::new(false)),
         fishing_snapshot: Mutex::new(None),

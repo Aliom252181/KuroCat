@@ -236,6 +236,9 @@ irm https://kurocat.org/install.ps1 | iex
 
 - **Fullscreen games**: Persistent non-focus-stealing topmost guard works under Win10/11 FSO &amp; Borderless Windowed (enable **Click-Through Lock**, hold `Alt` to drag). For elevated games, right-click tray → **Restart as Administrator**.
 - **OBS Transparent Browser Source**: Right-click pet or tray → **Copy OBS Overlay URL** (`http://127.0.0.1:27421/obs`) for native Alpha transparency without chroma key, with **OBS-Only Mode** and synced password privacy masking.
+- **Live Companion &amp; Black-Screen Capture Fix**: Because KuroCat renders via transparent WebView2 composition, **do not capture the transparent main window via Game Capture or standard Window Capture** (this produces a black screen or black background). If capturing the `KuroCat Live` chroma-key window shows black, switch the capture mode to **Windows 10 (WGC)**, keep it unminimized, and match the GPU used by WebView2. For apps whose Window Capture has no Chroma Key (such as Douyin Live Companion), route through **OBS Virtual Camera**:
+  1. **Composite in OBS (no chroma key needed)**: Add Game Capture + OBS Browser Source (`http://127.0.0.1:27421/obs`) → **Start Virtual Camera** → select **OBS Virtual Camera** as a Camera source in your live app;
+  2. **Chroma-key camera feed only**: Add OBS Browser Source (`http://127.0.0.1:27421/obs?bg=green`) → **Start Virtual Camera** → add **OBS Virtual Camera** as a Camera source and enable camera Chroma Key.
 - **Kernel Anti-Cheat games** (Valorant, Delta Force, etc.): Right-click tray → **Pause &amp; Hide (Anti-Cheat Safe Mode)** to fully unload input hooks before launching.
 
 </details>

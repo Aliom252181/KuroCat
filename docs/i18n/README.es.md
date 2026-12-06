@@ -217,6 +217,9 @@ irm https://kurocat.org/install.ps1 | iex
 
 - **Juegos en pantalla completa**: Se mantiene siempre visible sin robar foco en Win10/11 FSO y ventana sin bordes (activa **Bloquear clics a través**, mantén `Alt` para arrastrar). En juegos con privilegios elevados, clic derecho en la bandeja → **Reiniciar como administrador**.
 - **Fuente de navegador transparente para OBS**: Clic derecho → **Copiar URL de overlay OBS** (`http://127.0.0.1:27421/obs`) con transparencia Alpha nativa sin croma verde, **Modo solo OBS** y privacidad sincronizada.
+- **Compatibilidad con apps de streaming y solución de pantalla negra**: Dado que KuroCat renderiza mediante WebView2 transparente, **no captures la ventana principal transparente con Captura de juego ni Captura de ventana estándar** (saldrá pantalla o fondo negro). Si `KuroCat Live` se ve negro, cambia el método de captura a **Windows 10 (WGC)**, no minimices la ventana y usa la misma GPU que WebView2. Si tu app no ofrece croma en fuentes de ventana (p. ej., Douyin Live Companion), usa la **Cámara virtual de OBS**:
+  1. **Componer en OBS (sin croma, recomendado)**: Añade Captura de juego + Fuente de navegador (`http://127.0.0.1:27421/obs`) en OBS → **Iniciar cámara virtual** → añade **OBS Virtual Camera** como cámara en tu app;
+  2. **Solo cámara con fondo verde**: Añade Fuente de navegador (`http://127.0.0.1:27421/obs?bg=green`) en OBS → **Iniciar cámara virtual** → aplica el filtro de croma en la fuente de cámara de tu app.
 - **Juegos con antitrampas de kernel** (Valorant, Delta Force, etc.): Antes de abrirlos, clic derecho en bandeja → **Pausar y ocultar (Modo seguro antitrampas)** para descargar por completo los hooks.
 
 </details>

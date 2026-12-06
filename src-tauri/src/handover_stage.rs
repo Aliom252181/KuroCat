@@ -78,15 +78,17 @@ fn canonical_stage_base_phys(
     let safe_dpi = if dpi.is_finite() && dpi > 0.1 { dpi } else { 1.0 };
     let canon_phys_w = (canon_log_w.max(60.0) * safe_dpi).round().max(1.0) as u32;
     let canon_phys_h = (canon_log_h.max(60.0) * safe_dpi).round().max(1.0) as u32;
-    // Allow tiny WM/fractional-DPI rounding (±8px) around canonical width, but never adopt a
-    // stale wide handover stage as the new base width.
-    let base_w = if live_phys_w > 0 && live_phys_w.abs_diff(canon_phys_w) <= 8 {
+    // Adopt the live window dimensions whenever they do not exceed canonical (+8px rounding
+    // tolerance), only snapping down to canonical when a prior delayed shrink left the window
+    // wider (#210) or stale pre-collapse bubble headroom left it taller. Never inflate above a
+    // smaller live window (e.g. clamped or shrunk window, #224).
+    let base_w = if live_phys_w > 0 && live_phys_w <= canon_phys_w.saturating_add(8) {
         live_phys_w
     } else {
         canon_phys_w
     };
-    let base_h = if live_phys_h > 0 {
-        live_phys_h.max(canon_phys_h)
+    let base_h = if live_phys_h > 0 && live_phys_h <= canon_phys_h.saturating_add(8) {
+        live_phys_h
     } else {
         canon_phys_h
     };
@@ -239,9 +241,6 @@ pub(crate) async fn begin_handover_stage(
                 extension
             };
             let target_w_phys = base_w_phys.saturating_add(extension);
-            if target_w_phys != live_size.width {
-                apply_stage_size(&win, target_w_phys, base_h_phys, dpi)?;
-            }
             let bounds = StageBounds {
                 base_width: f64::from(base_w_phys) / dpi,
                 base_height: f64::from(base_h_phys) / dpi,
@@ -250,6 +249,14 @@ pub(crate) async fn begin_handover_stage(
                 offset_x: 0.0,
                 offset_y: 0.0,
             };
+            if extension == 0 && target_w_phys == live_size.width {
+                // No room to expand rightward (e.g. bottom-right corner, #224): skip native resize
+                // and return unexpanded bounds (width == base_width) so frontend falls back immediately.
+                return Ok(bounds);
+            }
+            if target_w_phys != live_size.width || base_h_phys != live_size.height {
+                apply_stage_size(&win, target_w_phys, base_h_phys, dpi)?;
+            }
             holder.0.lock().unwrap().active = Some(Active {
                 id: stage_id,
                 bounds,
@@ -353,6 +360,39 @@ mod tests {
         assert_eq!(
             canonical_stage_base_phys(420.0, 440.0, 1335, 660, 1.5),
             (630, 660)
+        );
+    }
+
+    #[test]
+    fn canonical_stage_base_never_inflates_smaller_window_or_keeps_stale_headroom_height() {
+        // Smaller-than-canonical live window (e.g. WM-clamped or smaller live rect, #224)
+        // must keep its live width and height instead of inflating to canonical.
+        assert_eq!(
+            canonical_stage_base_phys(420.0, 440.0, 360, 380, 1.0),
+            (360, 380)
+        );
+        assert_eq!(
+            canonical_stage_base_phys(420.0, 440.0, 540, 560, 1.5),
+            (540, 560)
+        );
+        // Stale pre-collapse tall bubble-headroom height must snap down to canonical height (#224)
+        assert_eq!(
+            canonical_stage_base_phys(420.0, 440.0, 420, 610, 1.0),
+            (420, 440)
+        );
+        assert_eq!(
+            canonical_stage_base_phys(420.0, 440.0, 890, 620, 1.0),
+            (420, 440)
+        );
+        // Tiny ±8px height rounding is still preserved
+        assert_eq!(
+            canonical_stage_base_phys(420.0, 440.0, 420, 446, 1.0),
+            (420, 446)
+        );
+        // Zero live dimensions fall back cleanly to canonical
+        assert_eq!(
+            canonical_stage_base_phys(420.0, 440.0, 0, 0, 1.0),
+            (420, 440)
         );
     }
 }

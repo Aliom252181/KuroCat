@@ -217,6 +217,9 @@ irm https://kurocat.org/install.ps1 | iex
 
 - **Jogos em tela cheia**: Fica sempre no topo sem roubar foco no Win10/11 FSO e janela sem bordas (ative **Travar clique atravessado**, segure `Alt` para mover). Para jogos como administrador, clique com o botão direito na bandeja → **Reiniciar como administrador**.
 - **Fonte de navegador transparente no OBS**: Botão direito → **Copiar URL do overlay OBS** (`http://127.0.0.1:27421/obs`) para transparência Alpha nativa sem chroma key, com **Modo somente OBS** e proteção de senhas sincronizada.
+- **Apps de streaming e correção de tela preta**: Como o KuroCat usa composição transparente via WebView2, **não capture a janela principal transparente por Captura de Jogo ou Captura de Janela comum** (isso gera tela ou fundo preto). Se a janela `KuroCat Live` ficar preta, mude o método de captura para **Windows 10 (WGC)**, não minimize a janela e use a mesma GPU do WebView2. Se o seu app não tiver chroma key em janelas (como o Douyin Live Companion), use a **Câmera Virtual do OBS**:
+  1. **Compor no OBS (sem chroma key, recomendado)**: Adicione Captura de Jogo + Fonte de Navegador (`http://127.0.0.1:27421/obs`) no OBS → **Iniciar Câmera Virtual** → adicione **OBS Virtual Camera** como câmera no app;
+  2. **Apenas câmera com fundo verde**: Adicione Fonte de Navegador (`http://127.0.0.1:27421/obs?bg=green`) no OBS → **Iniciar Câmera Virtual** → ative o chroma key na fonte de câmera do app.
 - **Jogos com anti-cheat em kernel** (Valorant, Delta Force etc.): Antes de abrir, clique com o botão direito na bandeja → **Pausar e ocultar (Modo seguro anti-cheat)** para descarregar todos os hooks.
 
 </details>

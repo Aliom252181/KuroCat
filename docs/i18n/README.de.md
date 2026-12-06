@@ -217,6 +217,9 @@ irm https://kurocat.org/install.ps1 | iex
 
 - **Vollbildspiele**: Bleibt im Win10/11-FSO &amp; rahmenlosen Fenstermodus stets im Vordergrund ohne Fokus zu stehlen (**Durchklick-Sperre** aktivieren, `Alt` zum Verschieben halten). Für Spiele mit Admin-Rechten: Rechtsklick aufs Tray-Icon → **Als Administrator neu starten**.
 - **Transparente OBS-Browserquelle**: Rechtsklick → **OBS-Overlay-URL kopieren** (`http://127.0.0.1:27421/obs`) für native Alpha-Transparenz ohne Greenscreen, inkl. **Nur-OBS-Modus** und synchronisiertem Passwort-Schutz.
+- **Streaming-Begleiter &amp; Schwarzbild-Behebung**: Da KuroCat per transparentem WebView2 rendert, **erfasse das transparente Hauptfenster nicht über Spielaufnahme oder Standard-Fensteraufnahme** (ergibt ein Schwarzbild oder schwarzen Hintergrund). Bleibt `KuroCat Live` schwarz, stelle die Aufnahmemethode auf **Windows 10 (WGC)** um, minimiere das Fenster nicht und nutze dieselbe GPU wie WebView2. Fehlt einer App Chroma-Key für Fenster (z. B. Douyin Live Companion), leite das Bild über die **OBS Virtuelle Kamera** um:
+  1. **In OBS zusammensetzen (ohne Chroma-Key, empfohlen)**: Spielaufnahme + Browserquelle (`http://127.0.0.1:27421/obs`) in OBS hinzufügen → **Virtuelle Kamera starten** → **OBS Virtual Camera** als Kameraquelle wählen;
+  2. **Nur Kamera mit Greenscreen**: Browserquelle (`http://127.0.0.1:27421/obs?bg=green`) in OBS hinzufügen → **Virtuelle Kamera starten** → Chroma-Key in der Kameraquelle aktivieren.
 - **Spiele mit Kernel-Anti-Cheat** (Valorant, Delta Force usw.): Vor dem Start Rechtsklick aufs Tray → **Pausieren &amp; ausblenden (Anti-Cheat-Modus)**, um alle Hooks vollständig zu entladen.
 
 </details>
