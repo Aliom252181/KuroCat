@@ -413,34 +413,36 @@ let currentPeekEdge: PeekEdge = 'none';
 let currentPeekPreviewEdge: PeekEdge = 'none';
 let win7AfterRenderHook: (() => void) | null = null;
 const isTauriRuntime = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-const stageHost: HandoverStageHost | undefined =
-  isTauriRuntime && !isMacPlatform()
-    ? {
-        begin: async (stageId) => {
-          const domW = Math.max(1, Math.round(petStageEl?.clientWidth || window.innerWidth));
-          const g = await invoke<HandoverStageGeometry>('begin_handover_stage', { stageId });
-          if (
-            g &&
-            Number.isFinite(g.baseWidth) &&
-            g.baseWidth > 0 &&
-            Number.isFinite(g.width) &&
-            g.width > g.baseWidth + 2
-          ) {
-            document.documentElement.style.setProperty(
-              '--pet-stage-w',
-              `${Math.min(domW, g.baseWidth)}px`,
-            );
-          }
-          return g;
-        },
-        end: async (stageId) => {
-          await invoke('end_handover_stage', { stageId });
-        },
-        onSettled: () => {
-          document.documentElement.style.removeProperty('--pet-stage-w');
-        },
-      }
-    : undefined;
+const stageHost: HandoverStageHost | undefined = isTauriRuntime
+  ? {
+      begin: async (stageId) => {
+        const domW = Math.max(1, Math.round(petStageEl?.clientWidth || window.innerWidth));
+        const g = await invoke<HandoverStageGeometry>('begin_handover_stage', { stageId });
+        if (
+          g &&
+          Number.isFinite(g.baseWidth) &&
+          g.baseWidth > 0 &&
+          Number.isFinite(g.width) &&
+          g.width > g.baseWidth + 2
+        ) {
+          document.documentElement.style.removeProperty('--bubble-stage-w');
+          document.documentElement.style.removeProperty('--bubble-pad-left');
+          document.documentElement.style.removeProperty('--bubble-pad-right');
+          document.documentElement.style.setProperty(
+            '--pet-stage-w',
+            `${Math.min(domW, g.baseWidth)}px`,
+          );
+        }
+        return g;
+      },
+      end: async (stageId) => {
+        await invoke('end_handover_stage', { stageId });
+      },
+      onSettled: () => {
+        document.documentElement.style.removeProperty('--pet-stage-w');
+      },
+    }
+  : undefined;
 let appliedCatId: string | null = null;
 let appliedCatSkin: CatSkinConfig | null = null;
 

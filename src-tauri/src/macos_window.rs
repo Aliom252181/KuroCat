@@ -293,6 +293,51 @@ pub fn set_window_bubble_insets(
     })
 }
 
+/// Reads `"main"`'s live AppKit logical dimensions and available rightward work-area room
+/// `(live_w_log, live_h_log, avail_right_log)` on the main thread for 老吴换班 stage expansion.
+pub fn handover_stage_frame(window: &WebviewWindow) -> Option<(f64, f64, f64)> {
+    with_native_window(window, |mtm, native| {
+        let frame = native.frame();
+        let vis_opt = native
+            .screen()
+            .or_else(|| NSScreen::screens(mtm).firstObject())
+            .map(|screen| screen.visibleFrame());
+        let avail_right = vis_opt
+            .map(|vis| {
+                ((vis.origin.x + vis.size.width) - (frame.origin.x + frame.size.width)).max(0.0)
+            })
+            .unwrap_or(0.0);
+        (
+            frame.size.width.max(1.0),
+            frame.size.height.max(1.0),
+            avail_right,
+        )
+    })
+}
+
+/// Atomically resizes `"main"` in AppKit logical points while locking bottom-left `frame.origin`
+/// so the seated pet never shifts horizontally or vertically during 老吴换班 stage expand/restore.
+pub fn apply_handover_stage_size(
+    window: &WebviewWindow,
+    width_log: f64,
+    height_log: f64,
+) -> bool {
+    with_native_window(window, |_, native| {
+        let mut frame = native.frame();
+        let target_w = width_log.max(60.0);
+        let target_h = height_log.max(60.0);
+        if (frame.size.width - target_w).abs() >= 0.5
+            || (frame.size.height - target_h).abs() >= 0.5
+        {
+            frame.size.width = target_w;
+            frame.size.height = target_h;
+            native.setFrame_display(frame, true);
+            crate::invalidate_macos_window_geom_cache();
+        }
+    })
+    .is_some()
+}
+
 static YIELDED_BELOW_RDP: AtomicBool = AtomicBool::new(false);
 static MAIN_WEBVIEW_WINDOW: OnceLock<WebviewWindow> = OnceLock::new();
 static PET_SHOULD_BE_VISIBLE: AtomicBool = AtomicBool::new(false);
