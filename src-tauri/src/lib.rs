@@ -1998,6 +1998,7 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
             prev_always_on_top,
             prev_yield_on_fullscreen,
             prev_render_mode,
+            prev_cat_breed,
         ) = {
             let s = state.settings.lock().unwrap();
             (
@@ -2012,6 +2013,7 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
                 s.always_on_top,
                 s.yield_on_fullscreen,
                 s.render_mode.clone(),
+                s.cat_breed.clone(),
             )
         };
         patch.autostart_admin = cfg!(windows) && patch.autostart && patch.autostart_admin;
@@ -2087,11 +2089,30 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         };
         save_settings(&to_save);
 
+        let breed_changed = patch.cat_breed != prev_cat_breed;
+        let render_mode_changed = patch.render_mode != prev_render_mode;
+        let wardrobe_snap = if breed_changed || render_mode_changed {
+            let mut w = state.wardrobe.lock().unwrap();
+            let is_imported = w.imported_skins.iter().any(|s| s.id == patch.cat_breed);
+            if breed_changed || !is_imported {
+                let _ = wardrobe::apply_skin_loadout(&mut w, &patch.cat_breed, &patch.render_mode);
+                let _ = wardrobe::save_wardrobe_state(&w);
+                Some(w.clone())
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+
         let live_needs_sync = patch.live_capture_enabled != prev_live_enabled
             || (patch.live_capture_enabled && patch.keyboard_layout != prev_layout)
             || (patch.live_capture_enabled && app.get_webview_window("live").is_none());
         if live_needs_sync {
             sync_live_capture_window(&app, patch.live_capture_enabled, &patch.keyboard_layout);
+        }
+        if let Some(w_snap) = wardrobe_snap {
+            let _ = app.emit("kuro-wardrobe", w_snap);
         }
         let _ = app.emit("kuro-settings", patch.clone());
         if patch.language != prev_language {
@@ -3094,50 +3115,15 @@ async fn apply_wardrobe_skin(
             return Err("奶蛙角色仅支持 3D 模式（Windows 7 兼容模式为 2D 渲染）".to_string());
         }
 
+        let cur_render_mode = {
+            let s = state.settings.lock().unwrap();
+            s.render_mode.clone()
+        };
         let (wardrobe_snap, force_mode) = {
             let mut w = state.wardrobe.lock().unwrap();
-            if let Some(imp) = w.imported_skins.iter().find(|s| s.id == clean_id).cloned() {
-                w.active_accessories = imp.accessories.clone();
-                let has_assets = imp.has_custom_parts_2d
-                    || imp.has_custom_parts_3d
-                    || imp
-                        .accessories
-                        .get("customSlotMeta")
-                        .and_then(|v| v.as_object())
-                        .map(|m| !m.is_empty())
-                        .unwrap_or(false)
-                    || wardrobe::skin_assets_path(&imp.id).is_file();
-                w.active_asset_skin_id = if has_assets {
-                    Some(imp.id.clone())
-                } else {
-                    None
-                };
-                let _ = wardrobe::save_wardrobe_state(&w);
-                let mode = if (imp.has_custom_parts_2d && !imp.has_custom_parts_3d)
-                    || imp.preferred_mode == "2d"
-                {
-                    Some("2d".to_string())
-                } else if imp.preferred_mode == "3d" {
-                    Some("3d".to_string())
-                } else if imp.dimensions.len() == 1 && imp.dimensions[0] == "2d" {
-                    Some("2d".to_string())
-                } else if imp.dimensions.len() == 1 && imp.dimensions[0] == "3d" {
-                    Some("3d".to_string())
-                } else {
-                    None
-                };
-                (w.clone(), mode)
-            } else {
-                w.active_accessories = wardrobe::empty_accessories();
-                w.active_asset_skin_id = None;
-                let _ = wardrobe::save_wardrobe_state(&w);
-                let mode = if clean_id == "naiwa" {
-                    Some("3d".to_string())
-                } else {
-                    None
-                };
-                (w.clone(), mode)
-            }
+            let mode = wardrobe::apply_skin_loadout(&mut w, &clean_id, &cur_render_mode);
+            let _ = wardrobe::save_wardrobe_state(&w);
+            (w.clone(), mode)
         };
 
         let (updated_settings, render_mode_changed) = {
@@ -3158,8 +3144,8 @@ async fn apply_wardrobe_skin(
         } else {
             tray::sync_checkmarks(&updated_settings);
         }
-        let _ = app.emit("kuro-settings", updated_settings.clone());
         let _ = app.emit("kuro-wardrobe", wardrobe_snap.clone());
+        let _ = app.emit("kuro-settings", updated_settings.clone());
         Ok((updated_settings, wardrobe_snap))
     })
     .await
@@ -3174,24 +3160,29 @@ async fn delete_wardrobe_skin(
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         let clean_id = sanitize_cat_id(&id);
-        let wardrobe_snap = {
-            let mut w = state.wardrobe.lock().unwrap();
-            wardrobe::delete_imported_skin(&mut w, &clean_id)?;
-            w.clone()
-        };
-        let updated_settings = {
+        let (updated_settings, switched_to_black) = {
             let mut s = state.settings.lock().unwrap();
-            if s.cat_breed == clean_id {
+            let was_active = s.cat_breed == clean_id;
+            if was_active {
                 s.cat_breed = "black".to_string();
                 save_settings(&s);
             }
-            s.clone()
+            (s.clone(), was_active)
+        };
+        let wardrobe_snap = {
+            let mut w = state.wardrobe.lock().unwrap();
+            wardrobe::delete_imported_skin(&mut w, &clean_id)?;
+            if switched_to_black {
+                let _ = wardrobe::apply_skin_loadout(&mut w, &updated_settings.cat_breed, &updated_settings.render_mode);
+                let _ = wardrobe::save_wardrobe_state(&w);
+            }
+            w.clone()
         };
 
         tray::sync_checkmarks(&updated_settings);
         let _ = app.emit("kuro-cats", all_cats());
-        let _ = app.emit("kuro-settings", updated_settings.clone());
         let _ = app.emit("kuro-wardrobe", wardrobe_snap.clone());
+        let _ = app.emit("kuro-settings", updated_settings.clone());
         Ok((updated_settings, wardrobe_snap))
     })
     .await
@@ -3216,6 +3207,16 @@ async fn set_active_wardrobe_accessories(
             w.active_accessories = wardrobe::strip_heavy_accessory_fields(&accessories);
             if asset_skin_id.is_some() {
                 w.active_asset_skin_id = asset_skin_id;
+            } else if !wardrobe::loadout_has_custom_slot_meta(&w.active_accessories) {
+                let owns_parts = w
+                    .imported_skins
+                    .iter()
+                    .find(|s| s.id == active_breed)
+                    .map(|s| s.has_custom_parts_2d || s.has_custom_parts_3d)
+                    .unwrap_or(false);
+                if !owns_parts {
+                    w.active_asset_skin_id = None;
+                }
             }
             wardrobe::sync_adjusted_accessories(
                 &mut w,
@@ -3241,9 +3242,20 @@ async fn import_wardrobe_accessory(
 ) -> Result<wardrobe::ImportAccessoryResult, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
+        let (active_breed, active_dim) = {
+            let s = state.settings.lock().unwrap();
+            (s.cat_breed.clone(), s.render_mode.clone())
+        };
+        let equip_now = equip.unwrap_or(true);
         let result = {
             let mut w = state.wardrobe.lock().unwrap();
-            wardrobe::import_single_accessory(&mut w, payload, equip.unwrap_or(true))?
+            let mut res = wardrobe::import_single_accessory(&mut w, payload, equip_now)?;
+            if equip_now {
+                wardrobe::sync_adjusted_accessories(&mut w, &active_breed, &active_dim, true);
+                wardrobe::save_wardrobe_state(&w)?;
+                res.wardrobe = w.clone();
+            }
+            res
         };
         let _ = app.emit("kuro-wardrobe", result.wardrobe.clone());
         Ok(result)
@@ -5538,11 +5550,23 @@ pub fn apply_breed_and_save(app: &AppHandle, breed: &str) {
         "black".to_string()
     };
     let state = app.state::<AppState>();
+    let cur_render_mode = {
+        let s = state.settings.lock().unwrap();
+        s.render_mode.clone()
+    };
+    let (wardrobe_snap, force_mode) = {
+        let mut w = state.wardrobe.lock().unwrap();
+        let mode = wardrobe::apply_skin_loadout(&mut w, &normalized, &cur_render_mode);
+        let _ = wardrobe::save_wardrobe_state(&w);
+        (w.clone(), mode)
+    };
     let (updated, render_mode_changed) = {
         let mut s = state.settings.lock().unwrap();
         let prev_rm = s.render_mode.clone();
         s.cat_breed = normalized;
-        if s.cat_breed == "naiwa" && s.render_mode == "2d" {
+        if let Some(m) = force_mode {
+            s.render_mode = m;
+        } else if s.cat_breed == "naiwa" && s.render_mode == "2d" {
             s.render_mode = "3d".to_string();
         }
         save_settings(&s);
@@ -5552,6 +5576,7 @@ pub fn apply_breed_and_save(app: &AppHandle, breed: &str) {
     if render_mode_changed {
         tray::refresh_tray_menu(app);
     }
+    let _ = app.emit("kuro-wardrobe", wardrobe_snap);
     let _ = app.emit("kuro-settings", updated);
 }
 
@@ -5567,6 +5592,8 @@ pub fn reload_and_emit_all(app: &AppHandle) {
         hide_pet_changed,
         live_needs_sync,
         lang_changed,
+        breed_changed,
+        render_mode_changed,
     ) = {
         let mut s = state.settings.lock().unwrap();
         let mut disk_settings = load_settings();
@@ -5584,6 +5611,8 @@ pub fn reload_and_emit_all(app: &AppHandle) {
             || (disk_settings.live_capture_enabled
                 && s.keyboard_layout != disk_settings.keyboard_layout);
         let lc = s.language != disk_settings.language;
+        let bc = s.cat_breed != disk_settings.cat_breed;
+        let rmc = s.render_mode != disk_settings.render_mode;
         #[cfg(target_os = "macos")]
         let display_changed = s.display_id != disk_settings.display_id;
         #[cfg(windows)]
@@ -5591,7 +5620,20 @@ pub fn reload_and_emit_all(app: &AppHandle) {
         #[cfg(all(not(windows), not(target_os = "macos")))]
         let display_changed = false;
         *s = disk_settings.clone();
-        (disk_settings, sc, tc, display_changed, hpc, lns, lc)
+        (disk_settings, sc, tc, display_changed, hpc, lns, lc, bc, rmc)
+    };
+    let reloaded_wardrobe = if breed_changed || render_mode_changed {
+        let mut w = state.wardrobe.lock().unwrap();
+        let is_imported = w.imported_skins.iter().any(|s| s.id == disk_settings.cat_breed);
+        if breed_changed || !is_imported {
+            let _ = wardrobe::apply_skin_loadout(&mut w, &disk_settings.cat_breed, &disk_settings.render_mode);
+            let _ = wardrobe::save_wardrobe_state(&w);
+            Some(w.clone())
+        } else {
+            None
+        }
+    } else {
+        None
     };
     state
         .mcp_enabled
@@ -5650,6 +5692,9 @@ pub fn reload_and_emit_all(app: &AppHandle) {
     }
 
     let _ = app.emit("kuro-cats", cats);
+    if let Some(w_snap) = reloaded_wardrobe {
+        let _ = app.emit("kuro-wardrobe", w_snap);
+    }
     let _ = app.emit("kuro-settings", disk_settings);
 }
 
