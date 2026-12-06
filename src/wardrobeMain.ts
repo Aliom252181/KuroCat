@@ -280,6 +280,24 @@ async function invalidateCatThumb(dim: '3d' | '2d', catId: string): Promise<void
   }
 }
 
+function invalidateChangedSkinThumbs(
+  prevSkins: WardrobeImportedSkin[] | undefined,
+  nextSkins: WardrobeImportedSkin[] | undefined,
+): void {
+  if (!prevSkins?.length || !nextSkins?.length) return;
+  const prevAccById = new Map<string, string>();
+  for (const s of prevSkins) {
+    prevAccById.set(s.id, JSON.stringify(s.accessories || {}));
+  }
+  for (const s of nextSkins) {
+    const prevSig = prevAccById.get(s.id);
+    if (prevSig !== undefined && prevSig !== JSON.stringify(s.accessories || {})) {
+      void invalidateCatThumb('3d', s.id);
+      void invalidateCatThumb('2d', s.id);
+    }
+  }
+}
+
 async function ensureThumbsForCurrentView(): Promise<void> {
   const dim = activeDim;
   const builtins = getVisibleBuiltinCats();
@@ -862,6 +880,13 @@ function renderBuiltinPresets(): void {
       const targetDim: '3d' | '2d' = cat.id === 'naiwa' ? '3d' : activeDim;
       if (!isTauriRuntime) {
         activeDim = targetDim;
+        const savedKey = `${targetDim}:${cat.id}`;
+        const savedLo = wardrobe.skinAccessories?.[savedKey];
+        wardrobe = {
+          ...wardrobe,
+          activeAccessories: savedLo ? cloneWardrobeData(savedLo) : createEmptyLoadout(),
+          activeAssetSkinId: savedLo?.customSlotMeta ? (wardrobe.skinAssetOwners?.[savedKey] ?? null) : null,
+        };
         settings = { ...settings, catBreed: cat.id, renderMode: targetDim };
         syncAll();
         return;
@@ -909,6 +934,12 @@ function renderImportedPresets(): void {
 
     const applySkin = async () => {
       if (!isTauriRuntime) {
+        wardrobe = {
+          ...wardrobe,
+          activeAccessories: cloneWardrobeData(imp.accessories || createEmptyLoadout()),
+          activeAssetSkinId:
+            imp.hasCustomParts2D || imp.hasCustomParts3D || imp.accessories?.customSlotMeta ? imp.id : null,
+        };
         settings = { ...settings, catBreed: imp.id, renderMode: activeDim };
         syncAll();
         return;
@@ -1157,9 +1188,11 @@ function renderImportedAccessories(): void {
                 .map((a) => a.id)
             : [item.id];
         if (!idsToDelete.includes(item.id)) idsToDelete.unshift(item.id);
+        const prevSkins = wardrobe.importedSkins;
         for (const delId of idsToDelete) {
           wardrobe = await invoke<WardrobeState>('delete_wardrobe_accessory', { id: delId });
         }
+        invalidateChangedSkinThumbs(prevSkins, wardrobe.importedSkins);
         syncAll();
       } catch (err) {
         console.error('Failed to delete accessory:', err);
@@ -1699,7 +1732,9 @@ async function init(): Promise<void> {
     syncAll();
   });
   await listen<WardrobeState>('kuro-wardrobe', (ev) => {
+    const prevSkins = wardrobe.importedSkins;
     wardrobe = ev.payload;
+    invalidateChangedSkinThumbs(prevSkins, wardrobe.importedSkins);
     syncAll();
   });
   await listen('kuro-wardrobe-opened', () => {

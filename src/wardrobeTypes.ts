@@ -131,6 +131,8 @@ export interface WardrobeState {
   plazaBaseUrl: string;
   activeAccessories: AccessoryLoadout;
   activeAssetSkinId?: string | null;
+  skinAccessories?: Record<string, AccessoryLoadout>;
+  skinAssetOwners?: Record<string, string>;
   importedSkins: WardrobeImportedSkin[];
   importedAccessories: WardrobeImportedAccessory[];
 }
