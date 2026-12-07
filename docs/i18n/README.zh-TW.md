@@ -300,7 +300,11 @@ irm https://kurocat.org/install.ps1 | iex
 
 KuroCat 完全免費開源。小貓都會釣魚了，作者還沒釣到晚飯——如果它陪你度過了愉快的時光，歡迎請作者喝杯咖啡 ☕ 謝謝支持！
 
-<a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="44" /></a>
+<p>
+  <a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="../support-kurocat.webp" width="168" height="168" alt="KuroCat 端著小貓碗水汪汪大眼睛求投餵" align="absmiddle" /></a>
+  &nbsp;&nbsp;&nbsp;
+  <a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="48" align="absmiddle" /></a>
+</p>
 
 ---
 

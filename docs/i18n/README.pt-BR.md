@@ -280,7 +280,11 @@ irm https://kurocat.org/install.ps1 | iex
 
 O KuroCat é gratuito e de código aberto. O gatinho já sabe velejar e pescar na sua área de trabalho, enquanto o autor ainda não pescou o jantar — se ele alegrou o seu dia, que tal pagar um café? ☕ Muito obrigado!
 
-<a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="44" /></a>
+<p>
+  <a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="../support-kurocat.webp" width="168" height="168" alt="KuroCat segurando uma tigelinha com olhos brilhantes" align="absmiddle" /></a>
+  &nbsp;&nbsp;&nbsp;
+  <a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="48" align="absmiddle" /></a>
+</p>
 
 ---
 

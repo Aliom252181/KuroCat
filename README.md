@@ -302,7 +302,11 @@ irm https://kurocat.org/install.ps1 | iex
 
 KuroCat 完全免费开源。小猫都会钓鱼了，作者还没钓到晚饭——如果它陪你度过了愉快的时光，可以用微信扫一扫，请作者喝杯奶茶 ☕ 谢谢支持！
 
-<img src="docs/wechat-reward-qr.png" width="200" alt="微信赞赏码" />
+<p>
+  <img src="docs/support-kurocat.webp" width="200" height="200" alt="KuroCat 端着小猫碗水汪汪大眼睛求投喂" />
+  &nbsp;&nbsp;
+  <img src="docs/wechat-reward-qr.png" width="200" height="200" alt="微信赞赏码" />
+</p>
 
 <p>
   <a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="40" /></a>
