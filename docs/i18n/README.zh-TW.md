@@ -28,14 +28,14 @@
   </p>
 
   <p>
-    <a href="https://pan.quark.cn/s/673684ea4103"><strong>☁️ 夸克網盤</strong></a> &nbsp;·&nbsp;
-    <a href="https://kurocat.org/zh-tw/"><strong>🌐 官網試玩</strong></a> &nbsp;·&nbsp;
-    <a href="https://kurocat.org/skins/?lang=zh-tw"><strong>🎨 皮膚廣場</strong></a> &nbsp;·&nbsp;
-    <a href="#download"><strong>📥 快速下載</strong></a> &nbsp;·&nbsp;
-    <a href="https://kurocat.org/zh-tw/vs/bongo-cat/"><strong>⚡ vs Bongo Cat</strong></a> &nbsp;·&nbsp;
-    <a href="https://kurocat.org/zh-tw/obs/"><strong>🎥 OBS 源</strong></a> &nbsp;·&nbsp;
-    <a href="#mcp"><strong>✦ AI 伴侶</strong></a> &nbsp;·&nbsp;
-    <a href="https://github.com/qianyiai/homebrew-tap"><strong>🍺 Homebrew</strong></a>
+    <a href="https://pan.quark.cn/s/673684ea4103"><strong>☁️&nbsp;夸克網盤</strong></a> ·
+    <a href="https://kurocat.org/zh-tw/"><strong>🌐&nbsp;官網試玩</strong></a> ·
+    <a href="https://kurocat.org/skins/?lang=zh-tw"><strong>🎨&nbsp;皮膚廣場</strong></a> ·
+    <a href="#download"><strong>📥&nbsp;快速下載</strong></a> ·
+    <a href="https://kurocat.org/zh-tw/vs/bongo-cat/"><strong>⚡&nbsp;vs&nbsp;Bongo&nbsp;Cat</strong></a> ·
+    <a href="https://kurocat.org/zh-tw/obs/"><strong>🎥&nbsp;OBS&nbsp;源</strong></a> ·
+    <a href="#mcp"><strong>✦&nbsp;AI&nbsp;伴侶</strong></a> ·
+    <a href="https://github.com/qianyiai/homebrew-tap"><strong>🍺&nbsp;Homebrew</strong></a>
   </p>
 </div>
 
