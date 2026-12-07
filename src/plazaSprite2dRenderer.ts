@@ -32,6 +32,9 @@ export interface PlazaSprite2DFrameState {
   mouseTarget?: { x: number; y: number } | null;
   /** Resting logical canvas home position of the desk mouse (for delta tracking on custom leftPawMouse layers). */
   mouseHome?: { x: number; y: number } | null;
+  /** Continuous AI-companion "Thinking (思考中)" pose weight [0, 1] and phase-accumulated clock. */
+  thinkAmt?: number;
+  thinkPhase?: number;
 }
 
 function clampNum(v: number, lo: number, hi: number): number {
@@ -54,6 +57,8 @@ interface ComputedSpriteTransform {
   bodyShiftRatio: number;
   mouseMoveDx: number;
   mouseMoveDy: number;
+  thinkAmt: number;
+  thinkPhase: number;
 }
 
 /**
@@ -214,6 +219,11 @@ export class PlazaSprite2DRenderer {
         : 0;
 
     const bodyShiftX = mouseDxTotal * bodyShiftRatio * this.mouseBlend;
+    const thinkAmt =
+      !state.privacyMode && state.sleepAmount < 0.35 && state.scruffAmount < 0.15
+        ? clampNum(state.thinkAmt ?? 0, 0, 1) * (1 - this.mouseBlend)
+        : 0;
+    const thinkPhase = state.thinkPhase ?? 0;
 
     const cx = state.catCenterX + state.purrShift + bodyShiftX;
     const cy =
@@ -221,12 +231,14 @@ export class PlazaSprite2DRenderer {
       petBob +
       boopLift +
       scruffLift +
-      this.mousePress * 1.5;
+      this.mousePress * 1.5 -
+      Math.sin(thinkPhase) * 1.6 * thinkAmt;
     const rot =
       state.headTilt * 0.28 +
       state.scruffSwing * 0.24 * Math.max(0.25, state.scruffAmount) +
       (this.rightTap - this.leftTap) * 0.028 -
-      this.mouseBlend * 0.055;
+      this.mouseBlend * 0.055 +
+      (0.055 + Math.sin(thinkPhase) * 0.024) * thinkAmt;
 
     return {
       cx,
@@ -240,6 +252,8 @@ export class PlazaSprite2DRenderer {
       bodyShiftRatio,
       mouseMoveDx,
       mouseMoveDy,
+      thinkAmt,
+      thinkPhase,
     };
   }
 
@@ -359,8 +373,14 @@ export class PlazaSprite2DRenderer {
     } else {
       const restDeg = rpRef?.restDeg ?? 0;
       const tapDeg = rpRef?.tapDeg ?? 16;
-      const deg = restDeg + (tapDeg - restDeg) * this.rightTap;
-      this.drawLayer(ctx, 'rightPaw', tf.boxSize, deg, state.rightOffsetX, this.rightTap * strikeDrop);
+      const baseDeg = restDeg + (tapDeg - restDeg) * this.rightTap;
+      const ta = tf.thinkAmt * (1 - Math.min(1, this.rightTap * 5));
+      const thinkDx = -tf.boxSize * 0.045 * ta;
+      const thinkDy = (-tf.boxSize * 0.115 + Math.sin(tf.thinkPhase * 2.0) * 2.0) * ta;
+      const deg = baseDeg - 22 * ta;
+      const dx = state.rightOffsetX * (1 - ta) + thinkDx;
+      const dy = this.rightTap * strikeDrop * (1 - ta) + thinkDy;
+      this.drawLayer(ctx, 'rightPaw', tf.boxSize, deg, dx, dy);
     }
 
     ctx.restore();
