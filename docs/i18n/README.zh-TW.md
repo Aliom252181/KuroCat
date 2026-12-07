@@ -20,6 +20,7 @@
 
   <p>
     <a href="https://kurocat.org/zh-tw/"><img src="https://img.shields.io/badge/Website-kurocat.org-d4f044?style=flat-square&logo=googlechrome&logoColor=111" alt="Official Website" /></a>
+    <a href="https://kurocat.org/skins/?lang=zh-tw"><img src="https://img.shields.io/badge/%E7%9A%AE%E8%86%9A%E5%BB%A3%E5%A0%B4-kurocat.org%2Fskins-d4f044?style=flat-square&amp;labelColor=18181b" alt="KuroCat 皮膚廣場" /></a>
     <a href="https://github.com/qianyiai/KuroCat/stargazers"><img src="https://img.shields.io/github/stars/qianyiai/KuroCat?style=flat-square&color=eab308" alt="GitHub Stars" /></a>
     <a href="https://github.com/qianyiai/KuroCat/releases/latest"><img src="https://img.shields.io/github/v/release/qianyiai/KuroCat?style=flat-square&color=38bdf8" alt="Latest Release" /></a>
     <a href="https://github.com/qianyiai/KuroCat/blob/main/LICENSE"><img src="https://img.shields.io/github/license/qianyiai/KuroCat?style=flat-square&color=22c55e" alt="MIT License" /></a>
@@ -29,6 +30,7 @@
   <p>
     <a href="https://pan.quark.cn/s/673684ea4103"><strong>☁️ 夸克網盤</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/zh-tw/"><strong>🌐 官網試玩</strong></a> &nbsp;·&nbsp;
+    <a href="https://kurocat.org/skins/?lang=zh-tw"><strong>🎨 皮膚廣場</strong></a> &nbsp;·&nbsp;
     <a href="#download"><strong>📥 快速下載</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/zh-tw/vs/bongo-cat/"><strong>⚡ vs Bongo Cat</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/zh-tw/obs/"><strong>🎥 OBS 源</strong></a> &nbsp;·&nbsp;
@@ -51,6 +53,27 @@
   <a href="https://kurocat.org/media/wake-pet-9s.mp4">🐈‍⬛ 9s 含音效 MP4</a> &nbsp;·&nbsp;
   <a href="https://kurocat.org/media/whale-douyin-14s.mp4">🐳 大肥魚 1080P 原片</a> &nbsp;·&nbsp;
   <a href="https://kurocat.org/media/fishing-v519-18s.mp4">⛵ 帆船釣魚 1080P 原片</a>
+</p>
+
+---
+
+<a id="skins"></a>
+
+## 🎨 社群皮膚與角色廣場（免費領養 · 線上捏貓 · AI 投稿）
+
+<a href="https://kurocat.org/skins/?lang=zh-tw" target="_blank" rel="noopener">
+  <img src="../skins-plaza-demo.webp" alt="KuroCat 社群皮膚與角色廣場：免費領養 3D/2D 社群桌寵、飾品庫、網頁捏貓工坊與 AI 零程式碼投稿" width="100%" />
+</a>
+
+- **不只是貓，全網社群免費領養**：匯聚 **3D / 2D 參數貓** 與 **開放角色**（`sprite_2d` / `procedural_3d` / `glb_3d`，如像素柴犬、機甲貓、二次元角色等），複製 `KC-` 領養碼即可在桌面端一鍵匯入上桌。
+- **頭飾 / 臉飾 / 頸飾自由疊戴**：內建光環、禮帽、墨鏡、蝴蝶結等飾品庫，3D 骨骼跟隨與 2D 向量即時同步，並按皮膚獨立記憶。
+- **網頁線上捏貓工坊 &amp; AI 零程式碼投稿**：瀏覽器免安裝即時客製毛色、五官與配飾；也能把照片或靈感發給 `Claude / Cursor / DeepSeek / 豆包`，AI 自動生成並投稿上架，獲得專屬領養碼與作者署名。
+
+<p align="center">
+  <strong>🎨 <a href="https://kurocat.org/skins/?lang=zh-tw">開啟 KuroCat 皮膚廣場免費領養（kurocat.org/skins）→</a></strong> &nbsp;·&nbsp;
+  <a href="https://kurocat.org/skins/?tab=accessories&amp;lang=zh-tw">🎩 飾品庫</a> &nbsp;·&nbsp;
+  <a href="https://kurocat.org/skins/?tab=studio&amp;lang=zh-tw">🖌️ 網頁捏貓工坊</a> &nbsp;·&nbsp;
+  <a href="https://kurocat.org/skins/?tab=api&amp;lang=zh-tw">✦ AI 捏寵投稿</a>
 </p>
 
 ---

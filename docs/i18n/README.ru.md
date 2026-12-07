@@ -20,6 +20,7 @@
 
   <p>
     <a href="https://kurocat.org/ru/"><img src="https://img.shields.io/badge/Website-kurocat.org-d4f044?style=flat-square&logo=googlechrome&logoColor=111" alt="Official Website" /></a>
+    <a href="https://kurocat.org/skins/?lang=ru"><img src="https://img.shields.io/badge/Skin%20Plaza-kurocat.org%2Fskins-d4f044?style=flat-square&amp;labelColor=18181b" alt="Площадка скинов KuroCat" /></a>
     <a href="https://github.com/qianyiai/KuroCat/stargazers"><img src="https://img.shields.io/github/stars/qianyiai/KuroCat?style=flat-square&color=eab308" alt="GitHub Stars" /></a>
     <a href="https://github.com/qianyiai/KuroCat/releases/latest"><img src="https://img.shields.io/github/v/release/qianyiai/KuroCat?style=flat-square&color=38bdf8" alt="Latest Release" /></a>
     <a href="https://github.com/qianyiai/KuroCat/blob/main/LICENSE"><img src="https://img.shields.io/github/license/qianyiai/KuroCat?style=flat-square&color=22c55e" alt="MIT License" /></a>
@@ -28,6 +29,7 @@
 
   <p>
     <a href="https://kurocat.org/ru/"><strong>🌐 3D-демо</strong></a> &nbsp;·&nbsp;
+    <a href="https://kurocat.org/skins/?lang=ru"><strong>🎨 Площадка скинов</strong></a> &nbsp;·&nbsp;
     <a href="#download"><strong>📥 Скачать</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/ru/vs/bongo-cat/"><strong>⚡ vs Bongo Cat</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/ru/obs/"><strong>🎥 OBS</strong></a> &nbsp;·&nbsp;
@@ -49,6 +51,27 @@
   <a href="https://kurocat.org/media/wake-pet-9s-en.mp4">🐈‍⬛ MP4 9с со звуком</a> &nbsp;·&nbsp;
   <a href="https://kurocat.org/media/whale-douyin-14s-ru.mp4">🐳 BigFish 1080P 60fps</a> &nbsp;·&nbsp;
   <a href="https://kurocat.org/media/fishing-v519-18s-en.mp4">⛵ Рыбалка 1080P 60fps</a>
+</p>
+
+---
+
+<a id="skins"></a>
+
+## 🎨 Площадка скинов и персонажей сообщества (Бесплатно · Веб-студия · ИИ)
+
+<a href="https://kurocat.org/skins/?lang=ru" target="_blank" rel="noopener">
+  <img src="../skins-plaza-demo-en.webp" alt="Площадка скинов и персонажей KuroCat: бесплатные 3D/2D питомцы, аксессуары, веб-студия и публикация через ИИ" width="100%" />
+</a>
+
+- **Не только коты — бесплатные скины от сообщества**: **3D / 2D коты** и **открытые персонажи** (`sprite_2d` / `procedural_3d` / `glb_3d` — сиба-ину, мехи, аниме и др.) — скопируйте код `KC-` и мгновенно импортируйте в десктоп-приложение.
+- **Комбинируемые аксессуары (Голова / Лицо / Шея)**: Нимбы, шляпы, очки и банты с живой синхронизацией 3D-скелета и 2D-вектора, сохраняются отдельно для каждого скина.
+- **Онлайн-студия в браузере и публикация через ИИ**: Настраивайте окрас и аксессуары без установки или отправьте фото/идею в `Claude / Cursor / DeepSeek`, чтобы ИИ создал и опубликовал питомца.
+
+<p align="center">
+  <strong>🎨 <a href="https://kurocat.org/skins/?lang=ru">Открыть Площадку скинов KuroCat (kurocat.org/skins) →</a></strong> &nbsp;·&nbsp;
+  <a href="https://kurocat.org/skins/?tab=accessories&amp;lang=ru">🎩 Аксессуары</a> &nbsp;·&nbsp;
+  <a href="https://kurocat.org/skins/?tab=studio&amp;lang=ru">🖌️ Веб-студия</a> &nbsp;·&nbsp;
+  <a href="https://kurocat.org/skins/?tab=api&amp;lang=ru">✦ Создать через ИИ</a>
 </p>
 
 ---

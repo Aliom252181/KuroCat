@@ -20,6 +20,7 @@
 
   <p>
     <a href="https://kurocat.org/es/"><img src="https://img.shields.io/badge/Website-kurocat.org-d4f044?style=flat-square&logo=googlechrome&logoColor=111" alt="Official Website" /></a>
+    <a href="https://kurocat.org/skins/?lang=es"><img src="https://img.shields.io/badge/Skin%20Plaza-kurocat.org%2Fskins-d4f044?style=flat-square&amp;labelColor=18181b" alt="KuroCat Plaza de Skins" /></a>
     <a href="https://github.com/qianyiai/KuroCat/stargazers"><img src="https://img.shields.io/github/stars/qianyiai/KuroCat?style=flat-square&color=eab308" alt="GitHub Stars" /></a>
     <a href="https://github.com/qianyiai/KuroCat/releases/latest"><img src="https://img.shields.io/github/v/release/qianyiai/KuroCat?style=flat-square&color=38bdf8" alt="Latest Release" /></a>
     <a href="https://github.com/qianyiai/KuroCat/blob/main/LICENSE"><img src="https://img.shields.io/github/license/qianyiai/KuroCat?style=flat-square&color=22c55e" alt="MIT License" /></a>
@@ -28,6 +29,7 @@
 
   <p>
     <a href="https://kurocat.org/es/"><strong>🌐 Demo 3D</strong></a> &nbsp;·&nbsp;
+    <a href="https://kurocat.org/skins/?lang=es"><strong>🎨 Plaza de Skins</strong></a> &nbsp;·&nbsp;
     <a href="#download"><strong>📥 Descargar</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/es/vs/bongo-cat/"><strong>⚡ vs Bongo Cat</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/es/obs/"><strong>🎥 OBS</strong></a> &nbsp;·&nbsp;
@@ -49,6 +51,27 @@
   <a href="https://kurocat.org/media/wake-pet-9s-en.mp4">🐈‍⬛ MP4 9s con audio</a> &nbsp;·&nbsp;
   <a href="https://kurocat.org/media/whale-douyin-14s-es.mp4">🐳 BigFish 1080P 60fps</a> &nbsp;·&nbsp;
   <a href="https://kurocat.org/media/fishing-v519-18s-en.mp4">⛵ Pesca en Velero 1080P 60fps</a>
+</p>
+
+---
+
+<a id="skins"></a>
+
+## 🎨 Plaza Comunitaria de Skins y Personajes (Gratis · Estudio Web · IA)
+
+<a href="https://kurocat.org/skins/?lang=es" target="_blank" rel="noopener">
+  <img src="../skins-plaza-demo-en.webp" alt="Plaza de Skins y Personajes de KuroCat: mascotas 3D/2D gratis de la comunidad, accesorios, estudio web y creación con IA" width="100%" />
+</a>
+
+- **Más que gatos — adopta mascotas gratis**: Explora **gatos 3D / 2D** y **personajes abiertos** (`sprite_2d` / `procedural_3d` / `glb_3d` — Shiba Inu, mechas, anime y más), copia el código `KC-` e impórtalo directo en la app de escritorio.
+- **Accesorios combinables (Cabeza / Cara / Cuello)**: Aureolas, sombreros, gafas y lazos sincronizados en tiempo real entre 3D y 2D, guardados por skin.
+- **Estudio en el navegador y envío con IA sin código**: Diseña pelaje y accesorios sin instalar nada, o envía una foto/idea a `Claude / Cursor / DeepSeek` para crear y publicar tu mascota.
+
+<p align="center">
+  <strong>🎨 <a href="https://kurocat.org/skins/?lang=es">Abrir la Plaza de Skins de KuroCat (kurocat.org/skins) →</a></strong> &nbsp;·&nbsp;
+  <a href="https://kurocat.org/skins/?tab=accessories&amp;lang=es">🎩 Accesorios</a> &nbsp;·&nbsp;
+  <a href="https://kurocat.org/skins/?tab=studio&amp;lang=es">🖌️ Estudio Web</a> &nbsp;·&nbsp;
+  <a href="https://kurocat.org/skins/?tab=api&amp;lang=es">✦ Crear con IA</a>
 </p>
 
 ---

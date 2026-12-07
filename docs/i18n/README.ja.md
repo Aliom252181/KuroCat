@@ -20,6 +20,7 @@
 
   <p>
     <a href="https://kurocat.org/ja/"><img src="https://img.shields.io/badge/Website-kurocat.org-d4f044?style=flat-square&logo=googlechrome&logoColor=111" alt="Official Website" /></a>
+    <a href="https://kurocat.org/skins/?lang=ja"><img src="https://img.shields.io/badge/Skin%20Plaza-kurocat.org%2Fskins-d4f044?style=flat-square&amp;labelColor=18181b" alt="KuroCat スキン広場" /></a>
     <a href="https://github.com/qianyiai/KuroCat/stargazers"><img src="https://img.shields.io/github/stars/qianyiai/KuroCat?style=flat-square&color=eab308" alt="GitHub Stars" /></a>
     <a href="https://github.com/qianyiai/KuroCat/releases/latest"><img src="https://img.shields.io/github/v/release/qianyiai/KuroCat?style=flat-square&color=38bdf8" alt="Latest Release" /></a>
     <a href="https://github.com/qianyiai/KuroCat/blob/main/LICENSE"><img src="https://img.shields.io/github/license/qianyiai/KuroCat?style=flat-square&color=22c55e" alt="MIT License" /></a>
@@ -28,6 +29,7 @@
 
   <p>
     <a href="https://kurocat.org/ja/"><strong>🌐 3D体験</strong></a> &nbsp;·&nbsp;
+    <a href="https://kurocat.org/skins/?lang=ja"><strong>🎨 スキン広場</strong></a> &nbsp;·&nbsp;
     <a href="#download"><strong>📥 ダウンロード</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/ja/vs/bongo-cat/"><strong>⚡ vs Bongo Cat</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/ja/obs/"><strong>🎥 OBS</strong></a> &nbsp;·&nbsp;
@@ -49,6 +51,27 @@
   <a href="https://kurocat.org/media/wake-pet-9s-ja.mp4">🐈‍⬛ 9秒音声付き MP4</a> &nbsp;·&nbsp;
   <a href="https://kurocat.org/media/whale-douyin-14s-ja.mp4">🐳 クジラ娘 1080P 動画</a> &nbsp;·&nbsp;
   <a href="https://kurocat.org/media/fishing-v519-18s-en.mp4">⛵ 帆船釣り 1080P 動画</a>
+</p>
+
+---
+
+<a id="skins"></a>
+
+## 🎨 コミュニティ スキン＆キャラ広場（無料お迎え · 猫工房 · AI 投稿）
+
+<a href="https://kurocat.org/skins/?lang=ja" target="_blank" rel="noopener">
+  <img src="../skins-plaza-demo-en.webp" alt="KuroCat コミュニティ スキン＆キャラ広場：3D/2D ペット無料お迎え・アクセサリー庫・ブラウザ工房・AI 自動投稿" width="100%" />
+</a>
+
+- **猫だけじゃない、コミュニティ作品を無料でお迎え**：**3D / 2D カスタム猫**や **オープンキャラ**（`sprite_2d` / `procedural_3d` / `glb_3d`：柴犬・メカ猫・アニメキャラ等）が満載。`KC-` お迎えコードをコピーして即デスクトップへ導入できます。
+- **頭・顔・首アクセサリー自由重ね付け**：天使の輪・シルクハット・サングラス・リボンなど、3D ボーン追従と 2D ベクター同期に対応し、スキンごとに個別保存。
+- **ブラウザ猫カスタム工房 &amp; AI ノーコード投稿**：インストール不要で毛色や表情を調整できるほか、写真やアイデアを `Claude / Cursor / DeepSeek` に送るだけで新作ペットを生成・公開できます。
+
+<p align="center">
+  <strong>🎨 <a href="https://kurocat.org/skins/?lang=ja">KuroCat スキン広場を開く（kurocat.org/skins）→</a></strong> &nbsp;·&nbsp;
+  <a href="https://kurocat.org/skins/?tab=accessories&amp;lang=ja">🎩 アクセサリー庫</a> &nbsp;·&nbsp;
+  <a href="https://kurocat.org/skins/?tab=studio&amp;lang=ja">🖌️ ブラウザ猫工房</a> &nbsp;·&nbsp;
+  <a href="https://kurocat.org/skins/?tab=api&amp;lang=ja">✦ AI ペット投稿</a>
 </p>
 
 ---

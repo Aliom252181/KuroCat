@@ -20,6 +20,7 @@
 
   <p>
     <a href="https://kurocat.org/ko/"><img src="https://img.shields.io/badge/Website-kurocat.org-d4f044?style=flat-square&logo=googlechrome&logoColor=111" alt="Official Website" /></a>
+    <a href="https://kurocat.org/skins/?lang=ko"><img src="https://img.shields.io/badge/Skin%20Plaza-kurocat.org%2Fskins-d4f044?style=flat-square&amp;labelColor=18181b" alt="KuroCat 스킨 광장" /></a>
     <a href="https://github.com/qianyiai/KuroCat/stargazers"><img src="https://img.shields.io/github/stars/qianyiai/KuroCat?style=flat-square&color=eab308" alt="GitHub Stars" /></a>
     <a href="https://github.com/qianyiai/KuroCat/releases/latest"><img src="https://img.shields.io/github/v/release/qianyiai/KuroCat?style=flat-square&color=38bdf8" alt="Latest Release" /></a>
     <a href="https://github.com/qianyiai/KuroCat/blob/main/LICENSE"><img src="https://img.shields.io/github/license/qianyiai/KuroCat?style=flat-square&color=22c55e" alt="MIT License" /></a>
@@ -28,6 +29,7 @@
 
   <p>
     <a href="https://kurocat.org/ko/"><strong>🌐 3D 체험</strong></a> &nbsp;·&nbsp;
+    <a href="https://kurocat.org/skins/?lang=ko"><strong>🎨 스킨 광장</strong></a> &nbsp;·&nbsp;
     <a href="#download"><strong>📥 다운로드</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/ko/vs/bongo-cat/"><strong>⚡ vs Bongo Cat</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/ko/obs/"><strong>🎥 OBS</strong></a> &nbsp;·&nbsp;
@@ -49,6 +51,27 @@
   <a href="https://kurocat.org/media/wake-pet-9s-ko.mp4">🐈‍⬛ 9초 사운드 MP4</a> &nbsp;·&nbsp;
   <a href="https://kurocat.org/media/whale-douyin-14s-ko.mp4">🐳 고래소녀 1080P 영상</a> &nbsp;·&nbsp;
   <a href="https://kurocat.org/media/fishing-v519-18s-en.mp4">⛵ 돛단배 낚시 1080P 영상</a>
+</p>
+
+---
+
+<a id="skins"></a>
+
+## 🎨 커뮤니티 스킨 &amp; 캐릭터 광장 (무료 입양 · 웹 공방 · AI 투고)
+
+<a href="https://kurocat.org/skins/?lang=ko" target="_blank" rel="noopener">
+  <img src="../skins-plaza-demo-en.webp" alt="KuroCat 커뮤니티 스킨 및 캐릭터 광장: 무료 3D/2D 데스크톱 펫 입양, 액세서리, 웹 커스텀 공방 및 AI 투고" width="100%" />
+</a>
+
+- **고양이 그 이상, 커뮤니티 펫 무료 입양**: **3D / 2D 커스텀 고양이**부터 **오픈 캐릭터**(`sprite_2d` / `procedural_3d` / `glb_3d` — 시바견·메카 고양이·애니 캐릭터 등)까지 `KC-` 입양 코드로 데스크톱 앱에 원클릭 불러오기.
+- **머리 / 얼굴 / 목 액세서리 자유 조합**: 헤일로·모자·선글라스·리본 등 3D 본 트래킹 &amp; 2D 벡터 실시간 동기화 지원, 스킨별 독립 저장.
+- **브라우저 커스텀 공방 &amp; AI 노코드 투고**: 설치 없이 털색·눈·소품을 직접 꾸미거나, 사진/아이디어를 `Claude / Cursor / DeepSeek`에 보내 AI로 제작해 광장에 공유하세요.
+
+<p align="center">
+  <strong>🎨 <a href="https://kurocat.org/skins/?lang=ko">KuroCat 스킨 광장 바로가기 (kurocat.org/skins) →</a></strong> &nbsp;·&nbsp;
+  <a href="https://kurocat.org/skins/?tab=accessories&amp;lang=ko">🎩 액세서리</a> &nbsp;·&nbsp;
+  <a href="https://kurocat.org/skins/?tab=studio&amp;lang=ko">🖌️ 웹 커스텀 공방</a> &nbsp;·&nbsp;
+  <a href="https://kurocat.org/skins/?tab=api&amp;lang=ko">✦ AI 펫 투고</a>
 </p>
 
 ---
