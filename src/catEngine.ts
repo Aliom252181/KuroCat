@@ -5732,12 +5732,31 @@ export class KuroCatEngine {
         if (h.side === 'left') leftTapTarget = 1;
         else rightTapTarget = 1;
       }
+      const spriteMouseActive =
+        !this.privacyMode &&
+        this.sleepAmount < 0.45 &&
+        !this.gamepadActive &&
+        this.mouseVisible &&
+        (this.mouseLeftDown ||
+          this.mouseRightDown ||
+          now - this.lastMouseMoveAt < 1050 ||
+          now - this.lastMouseClickAt < 900);
+      const spriteMouseTarget =
+        this.mouseVisible && !this.gamepadActive
+          ? {
+              x: this.mouseBaseX + this.mouseOffsetX,
+              y: this.mouseBaseY + this.deskHopY + this.mouseOffsetY,
+            }
+          : null;
+      const spriteMouseHome =
+        this.mouseVisible && !this.gamepadActive
+          ? { x: this.mouseBaseX, y: this.mouseBaseY + this.deskHopY }
+          : null;
+
       if (
-        (this.leftPaw.mode === 'poke' && now - this.leftPaw.lastActiveAt < 130) ||
-        this.leftPaw.impactSquash > 0.15 ||
-        this.mouseLeftDown ||
-        this.mouseRightDown ||
-        (this.mouseVisible && now - this.lastMouseClickAt < 130)
+        !spriteMouseActive &&
+        ((this.leftPaw.mode === 'poke' && now - this.leftPaw.lastActiveAt < 130) ||
+          this.leftPaw.impactSquash > 0.15)
       ) {
         leftTapTarget = Math.max(leftTapTarget, 0.94);
       }
@@ -5779,6 +5798,11 @@ export class KuroCatEngine {
         sleepAmount: this.sleepAmount,
         blinkProgress: this.blinkProgress,
         privacyMode: this.privacyMode,
+        mouseActive: spriteMouseActive,
+        mouseLeftDown: this.mouseLeftDown,
+        mouseRightDown: this.mouseRightDown,
+        mouseTarget: spriteMouseTarget,
+        mouseHome: spriteMouseHome,
       };
 
       // Layer 1: Custom sprite body (behind mechanical keyboard)

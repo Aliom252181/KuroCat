@@ -11,6 +11,7 @@ export type Sprite2DLayerKey =
   | 'rightPaw'
   | 'leftPawDown'
   | 'rightPawDown'
+  | 'leftPawMouse'
   | 'blink'
   | 'happy'
   | 'sleep'
@@ -33,11 +34,23 @@ export interface Sprite2DLayerRef {
   tapDeg?: number;
 }
 
+export interface Sprite2DMouseSpec {
+  /** Optional extra horizontal reach offset (in half-boxSize units, [-0.6, 0.6]) when gripping mouse. */
+  reachX?: number;
+  /** Optional extra vertical reach offset (in half-boxSize units, [-0.4, 0.4]) when gripping mouse. */
+  reachY?: number;
+  /** Share of horizontal mouse reach carried by body shift [0, 0.65] (default 0.36). */
+  bodyShiftRatio?: number;
+  /** Extra rotation degrees applied to leftPaw when gripping mouse without a custom leftPawMouse layer (default 14). */
+  tiltDeg?: number;
+}
+
 export interface Sprite2DSpec {
   showKuroKeyboard?: boolean;
   canvasWidth?: number;
   canvasHeight?: number;
   breathAmp?: number;
+  mouse?: Sprite2DMouseSpec;
   layers: Partial<Record<Sprite2DLayerKey, Sprite2DLayerRef>>;
 }
 
