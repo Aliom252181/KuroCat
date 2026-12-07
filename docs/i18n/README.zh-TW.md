@@ -280,6 +280,18 @@ irm https://kurocat.org/install.ps1 | iex
 
 ---
 
+## ☕ 請作者喝杯咖啡
+
+KuroCat 完全免費開源。小貓都會釣魚了，作者還沒釣到晚飯——如果它陪你度過了愉快的時光，歡迎請作者喝杯咖啡 ☕ 謝謝支持！
+
+<p>
+  <a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="../support-kurocat.webp" width="168" height="168" alt="KuroCat 端著小貓碗水汪汪大眼睛求投餵" align="absmiddle" /></a>
+  &nbsp;&nbsp;&nbsp;
+  <a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="48" align="absmiddle" /></a>
+</p>
+
+---
+
 ## 📈 即時成長曲線
 
 <a href="https://kurocat.org/zh-tw/#growth">
@@ -292,18 +304,6 @@ irm https://kurocat.org/install.ps1 | iex
 
 <p align="center">
   <sub>📡 即時同步全管道累計下載量與 GitHub Stars · <a href="https://kurocat.org/zh-tw/#growth">前往官網查看可互動雙軸曲線 →</a></sub>
-</p>
-
----
-
-## ☕ 請作者喝杯咖啡
-
-KuroCat 完全免費開源。小貓都會釣魚了，作者還沒釣到晚飯——如果它陪你度過了愉快的時光，歡迎請作者喝杯咖啡 ☕ 謝謝支持！
-
-<p>
-  <a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="../support-kurocat.webp" width="168" height="168" alt="KuroCat 端著小貓碗水汪汪大眼睛求投餵" align="absmiddle" /></a>
-  &nbsp;&nbsp;&nbsp;
-  <a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="48" align="absmiddle" /></a>
 </p>
 
 ---

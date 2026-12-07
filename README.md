@@ -282,22 +282,6 @@ irm https://kurocat.org/install.ps1 | iex
 
 ---
 
-## 📈 实时增长曲线
-
-<a href="https://kurocat.org/#growth">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://kurocat.org/api/growth-chart?theme=dark&amp;lang=zh" />
-    <source media="(prefers-color-scheme: light)" srcset="https://kurocat.org/api/growth-chart?theme=light&amp;lang=zh" />
-    <img alt="KuroCat 实时下载量与 GitHub Stars 增长曲线" src="https://kurocat.org/api/growth-chart?theme=dark&amp;lang=zh" width="100%" />
-  </picture>
-</a>
-
-<p align="center">
-  <sub>📡 实时同步全渠道累计下载量与 GitHub Stars · <a href="https://kurocat.org/#growth">前往官网查看可交互双轴曲线 →</a></sub>
-</p>
-
----
-
 ## ☕ 请作者喝杯奶茶
 
 KuroCat 完全免费开源。小猫都会钓鱼了，作者还没钓到晚饭——如果它陪你度过了愉快的时光，可以用微信扫一扫，请作者喝杯奶茶 ☕ 谢谢支持！
@@ -310,6 +294,22 @@ KuroCat 完全免费开源。小猫都会钓鱼了，作者还没钓到晚饭—
 
 <p>
   <a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="40" /></a>
+</p>
+
+---
+
+## 📈 实时增长曲线
+
+<a href="https://kurocat.org/#growth">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://kurocat.org/api/growth-chart?theme=dark&amp;lang=zh" />
+    <source media="(prefers-color-scheme: light)" srcset="https://kurocat.org/api/growth-chart?theme=light&amp;lang=zh" />
+    <img alt="KuroCat 实时下载量与 GitHub Stars 增长曲线" src="https://kurocat.org/api/growth-chart?theme=dark&amp;lang=zh" width="100%" />
+  </picture>
+</a>
+
+<p align="center">
+  <sub>📡 实时同步全渠道累计下载量与 GitHub Stars · <a href="https://kurocat.org/#growth">前往官网查看可交互双轴曲线 →</a></sub>
 </p>
 
 ---

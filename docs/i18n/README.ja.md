@@ -254,6 +254,18 @@ brew install --cask qianyiai/tap/kurocat
 
 ---
 
+## ☕ 作者にコーヒーをおごる
+
+KuroCat は完全無料のオープンソースです。子猫はもうデスクトップでヨット釣りまで覚えたのに、作者はまだ晩ごはんを釣れていません——もし楽しいひとときを届けられたら、コーヒーを一杯おごってもらえると嬉しいです ☕ ありがとうございます！
+
+<p>
+  <a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="../support-kurocat.webp" width="168" height="168" alt="小さなボウルを抱えてキラキラの瞳で見つめる KuroCat" align="absmiddle" /></a>
+  &nbsp;&nbsp;&nbsp;
+  <a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="48" align="absmiddle" /></a>
+</p>
+
+---
+
 ## 📈 リアルタイム成長グラフ
 
 <a href="https://kurocat.org/ja/#growth">
@@ -266,18 +278,6 @@ brew install --cask qianyiai/tap/kurocat
 
 <p align="center">
   <sub>📡 全チャネル累計ダウンロード数と GitHub Stars を同期 · <a href="https://kurocat.org/ja/#growth">公式サイトでインタラクティブ版を見る →</a></sub>
-</p>
-
----
-
-## ☕ 作者にコーヒーをおごる
-
-KuroCat は完全無料のオープンソースです。子猫はもうデスクトップでヨット釣りまで覚えたのに、作者はまだ晩ごはんを釣れていません——もし楽しいひとときを届けられたら、コーヒーを一杯おごってもらえると嬉しいです ☕ ありがとうございます！
-
-<p>
-  <a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="../support-kurocat.webp" width="168" height="168" alt="小さなボウルを抱えてキラキラの瞳で見つめる KuroCat" align="absmiddle" /></a>
-  &nbsp;&nbsp;&nbsp;
-  <a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="48" align="absmiddle" /></a>
 </p>
 
 ---

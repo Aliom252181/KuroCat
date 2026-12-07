@@ -260,6 +260,18 @@ irm https://kurocat.org/install.ps1 | iex
 
 ---
 
+## ☕ Invítame a un café
+
+KuroCat es gratuito y de código abierto. El gato ya sabe navegar y pescar en tu escritorio, mientras que el autor todavía no ha pescado su cena — si te ha sacado una sonrisa, puedes invitarme a un café ☕ ¡Muchas gracias!
+
+<p>
+  <a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="../support-kurocat.webp" width="168" height="168" alt="KuroCat sosteniendo un cuenco pequeño con ojos brillantes" align="absmiddle" /></a>
+  &nbsp;&nbsp;&nbsp;
+  <a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="48" align="absmiddle" /></a>
+</p>
+
+---
+
 ## 📈 Crecimiento en Tiempo Real
 
 <a href="https://kurocat.org/es/#growth">
@@ -272,18 +284,6 @@ irm https://kurocat.org/install.ps1 | iex
 
 <p align="center">
   <sub>📡 Descargas acumuladas y GitHub Stars en tiempo real · <a href="https://kurocat.org/es/#growth">Explorar gráfica interactiva en la web →</a></sub>
-</p>
-
----
-
-## ☕ Invítame a un café
-
-KuroCat es gratuito y de código abierto. El gato ya sabe navegar y pescar en tu escritorio, mientras que el autor todavía no ha pescado su cena — si te ha sacado una sonrisa, puedes invitarme a un café ☕ ¡Muchas gracias!
-
-<p>
-  <a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="../support-kurocat.webp" width="168" height="168" alt="KuroCat sosteniendo un cuenco pequeño con ojos brillantes" align="absmiddle" /></a>
-  &nbsp;&nbsp;&nbsp;
-  <a href="https://buymeacoffee.com/qianyiaikurocat" target="_blank" rel="noopener"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="48" align="absmiddle" /></a>
 </p>
 
 ---
