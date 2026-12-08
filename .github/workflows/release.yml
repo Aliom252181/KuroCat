@@ -520,8 +520,8 @@ jobs:
           apt-get -o Acquire::Check-Valid-Until=false install -y --no-install-recommends libayatana-appindicator3-1 || true
 
           echo "=== Debian 10 (Buster) toolchain & library versions ==="
-          ldd --version | head -n 1
-          gcc --version | head -n 1
+          ldd --version | sed -n '1p'
+          gcc --version | sed -n '1p'
           pkg-config --modversion gtk+-3.0 webkit2gtk-4.0
 
           export RUSTUP_HOME=/tmp/rustup
@@ -604,7 +604,7 @@ jobs:
             xauth
 
           echo "=== Ubuntu 20.04 / Kylin V10 SP1 parity check ==="
-          ldd --version | head -n 1
+          ldd --version | sed -n '1p'
           dpkg -i "KuroCat-${RELEASE_TAG}-kylin-v10-${DEB_ARCH}.deb"
 
           echo "=== Dynamic libraries on Ubuntu 20.04 ==="

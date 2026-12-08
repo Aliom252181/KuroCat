@@ -28,15 +28,15 @@ echo "=== [1/5] Inspect ELF dynamic libraries ==="
 LDD_OUT="$(ldd "$BIN_PATH")"
 echo "$LDD_OUT"
 
-if echo "$LDD_OUT" | grep -q 'not found'; then
+if grep -q 'not found' <<<"$LDD_OUT"; then
   echo "ERROR: Unresolved shared library dependency detected in binary!" >&2
   exit 1
 fi
-if echo "$LDD_OUT" | grep -qE 'libwebkit2gtk-4\.1|libsoup-3\.0|libssl\.so\.3'; then
+if grep -qE 'libwebkit2gtk-4\.1|libsoup-3\.0|libssl\.so\.3' <<<"$LDD_OUT"; then
   echo "ERROR: Forbidden modern ABI library linked into UOS 20 / Kylin V10 binary!" >&2
   exit 1
 fi
-if ! echo "$LDD_OUT" | grep -q 'libwebkit2gtk-4\.0'; then
+if ! grep -q 'libwebkit2gtk-4\.0' <<<"$LDD_OUT"; then
   echo "ERROR: Expected libwebkit2gtk-4.0 linkage not found!" >&2
   exit 1
 fi
@@ -61,7 +61,7 @@ if ! dpkg --compare-versions "$MAX_VER" le "2.28"; then
   echo "ERROR: Binary requires $MAX_GLIBC (> GLIBC_2.28); build inside Debian 10 (Buster) container!" >&2
   exit 1
 fi
-if echo "$GLIBC_SYMS" | grep -qE '^GLIBC_(2\.(29|[3-9][0-9])|[3-9]\.)'; then
+if grep -qE '^GLIBC_(2\.(29|[3-9][0-9])|[3-9]\.)' <<<"$GLIBC_SYMS"; then
   echo "ERROR: Detected forbidden GLIBC >= 2.29 symbol in binary!" >&2
   exit 1
 fi
