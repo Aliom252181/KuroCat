@@ -137,6 +137,7 @@ interface AppSettings {
   laoWuHandover?: boolean;
   mcpEnabled: boolean;
   mcpPort: number;
+  hookAllowedOrigins?: string[];
   keyboardLayout: KeyboardLayoutId;
   trackpadEnabled?: boolean;
   whiteKeyboard?: boolean;
@@ -295,6 +296,7 @@ let settings: AppSettings = {
   laoWuHandover: true,
   mcpEnabled: true,
   mcpPort: 27420,
+  hookAllowedOrigins: [],
   keyboardLayout: isMacPlatform() ? 'macbook' : '65',
   trackpadEnabled: false,
   whiteKeyboard: false,

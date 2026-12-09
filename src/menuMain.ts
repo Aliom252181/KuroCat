@@ -80,6 +80,7 @@ interface AppSettings {
   laoWuHandover?: boolean;
   mcpEnabled: boolean;
   mcpPort: number;
+  hookAllowedOrigins?: string[];
   keyboardLayout: KeyboardLayoutId;
   trackpadEnabled?: boolean;
   whiteKeyboard?: boolean;
@@ -244,6 +245,7 @@ let settings: AppSettings = {
   laoWuHandover: true,
   mcpEnabled: true,
   mcpPort: 27420,
+  hookAllowedOrigins: [],
   keyboardLayout: isMacPlatform() ? 'macbook' : '65',
   trackpadEnabled: false,
   whiteKeyboard: false,
@@ -353,6 +355,8 @@ const btnMacInputDiagEl = document.getElementById('btn-mac-input-diag') as HTMLB
 const macInputDiagLabelEl = document.getElementById('mac-input-diag-label') as HTMLSpanElement | null;
 const btnHeaderLockEl = document.getElementById('btn-header-lock') as HTMLButtonElement | null;
 const mcpCardBodyEl = document.getElementById('mcp-card-body') as HTMLDivElement | null;
+const hookOriginInputEl = document.getElementById('hook-origin-input') as HTMLTextAreaElement | null;
+const hookOriginStatusEl = document.getElementById('hook-origin-status') as HTMLDivElement | null;
 const obsCardBodyEl = document.getElementById('obs-card-body') as HTMLDivElement | null;
 const obsPortPillEl = document.getElementById('obs-port-pill') as HTMLSpanElement | null;
 const liveCardBodyEl = document.getElementById('live-card-body') as HTMLDivElement | null;
@@ -1468,6 +1472,9 @@ function syncUI(): void {
   if (mcpCardBodyEl) {
     mcpCardBodyEl.classList.toggle('hidden', !settings.mcpEnabled);
   }
+  if (hookOriginInputEl && document.activeElement !== hookOriginInputEl) {
+    hookOriginInputEl.value = (settings.hookAllowedOrigins ?? []).join('\n');
+  }
   if (obsCardBodyEl) {
     obsCardBodyEl.classList.toggle('hidden', !settings.obsEnabled);
   }
@@ -2228,6 +2235,26 @@ async function bootstrap(): Promise<void> {
         case 'toggle-mcp':
           void applySettingsPatch({ mcpEnabled: !settings.mcpEnabled });
           break;
+        case 'save-hook-origins': {
+          const raw = (hookOriginInputEl?.value ?? '')
+            .split(/[\s,;]+/)
+            .map((item) => item.trim())
+            .filter((item) => item.length > 0);
+          void applySettingsPatch({ hookAllowedOrigins: raw }).then(() => {
+            const saved = settings.hookAllowedOrigins ?? [];
+            const dropped = raw.length - saved.length;
+            if (hookOriginStatusEl) {
+              const tone = saved.length === 0 || dropped > 0 ? 'is-warn' : 'is-ok';
+              hookOriginStatusEl.textContent =
+                saved.length === 0
+                  ? t('menu.hook_origin_cleared')
+                  : `${t('menu.hook_origin_saved')} ${saved.length}${dropped > 0 ? ` (${dropped} ${t('menu.hook_origin_dropped')})` : ''}`;
+              hookOriginStatusEl.classList.remove('is-ok', 'is-warn');
+              hookOriginStatusEl.classList.add(tone);
+            }
+          });
+          break;
+        }
         case 'toggle-switch-animation':
           void applySettingsPatch({ laoWuHandover: settings.laoWuHandover === false });
           break;

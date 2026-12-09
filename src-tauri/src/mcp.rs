@@ -2,13 +2,14 @@ use crate::cats::{
     all_cats, cat_exists, cat_schema_guide, cats_path, delete_custom_cat, patch_custom_cat,
     sanitize_cat_id, upsert_custom_cat, CatSkinConfig,
 };
-use crate::config::{load_settings, save_settings};
+use crate::config::{load_settings, save_settings, AppSettings};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, IsTerminal, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const SERVER_NAME: &str = "kurocat";
@@ -105,13 +106,14 @@ pub(crate) fn parse_loopback_authority(authority: &str) -> Option<(&str, Option<
 
 /// Validates an incoming loopback MCP/Hook HTTP request:
 /// - `Host` MUST be present and strictly match a loopback authority on `bound_port` (blocks DNS rebinding).
-/// - `Origin` MUST be absent (non-browser MCP/Hook clients do not send browser `Origin`; blocks all browser CSRF/cross-origin & cross-port localhost web calls).
-/// - `Sec-Fetch-Site`, if present, MUST be `"none"` (direct user address-bar visit to `/health`; rejects `cross-site`, `same-site`, and webpage `same-origin` subresource calls).
+/// - `Origin` MUST be absent, or exactly match an entry in `allowed_origins` (empty by default, which blocks all browser CSRF/cross-origin localhost web calls).
+/// - `Sec-Fetch-Site`, if present and the origin is not allowlisted, MUST be `"none"`.
 pub(crate) fn validate_mcp_request_headers(
     bound_port: u16,
     host: Option<&str>,
     origin: Option<&str>,
     sec_fetch_site: Option<&str>,
+    allowed_origins: &[String],
 ) -> bool {
     let Some(h) = host else {
         return false;
@@ -122,15 +124,54 @@ pub(crate) fn validate_mcp_request_headers(
     if host_port != bound_port {
         return false;
     }
-    if origin.is_some() {
+    let allowlisted = matched_allowed_origin(origin, allowed_origins).is_some();
+    if origin.is_some() && !allowlisted {
         return false;
     }
-    if let Some(sfs) = sec_fetch_site {
-        if !sfs.trim().eq_ignore_ascii_case("none") {
-            return false;
+    if !allowlisted {
+        if let Some(sfs) = sec_fetch_site {
+            if !sfs.trim().eq_ignore_ascii_case("none") {
+                return false;
+            }
         }
     }
     true
+}
+
+/// Returns the matching allowlist entry for an incoming `Origin`, always the concrete origin. A
+/// `chrome-extension://*` entry matches any concrete extension origin of that scheme.
+pub(crate) fn matched_allowed_origin(
+    origin: Option<&str>,
+    allowed_origins: &[String],
+) -> Option<String> {
+    let canonical = crate::config::normalize_browser_origin(origin?)?;
+    let canonical_scheme = canonical.split_once("://").map(|(s, _)| s).unwrap_or("");
+    for entry in allowed_origins {
+        if entry == &canonical {
+            return Some(canonical);
+        }
+        if let Some(wild_scheme) = entry.strip_suffix("://*") {
+            if wild_scheme.eq_ignore_ascii_case(canonical_scheme)
+                && crate::config::is_browser_extension_scheme(wild_scheme)
+            {
+                return Some(canonical);
+            }
+        }
+    }
+    None
+}
+
+pub(crate) fn cors_response_headers(origin: &str, preflight: bool) -> String {
+    let mut headers = format!(
+        "Access-Control-Allow-Origin: {}\r\nVary: Origin\r\n",
+        origin
+    );
+    if preflight {
+        headers.push_str(
+            "Access-Control-Allow-Methods: POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\nAccess-Control-Max-Age: 600\r\n",
+        );
+    }
+    headers
 }
 
 /// Validates an incoming loopback OBS Browser Source HTTP request:
@@ -3092,6 +3133,7 @@ pub fn run_stdio_mcp() {
 pub fn start_http_mcp_server<F, G>(
     port: u16,
     enabled: Arc<AtomicBool>,
+    settings: Arc<Mutex<AppSettings>>,
     on_change: F,
     on_agent_event: G,
 ) where
@@ -3117,9 +3159,17 @@ pub fn start_http_mcp_server<F, G>(
             let flag = enabled.clone();
             let notify = on_change.clone();
             let agent_cb = on_agent_event.clone();
+            let settings_handle = settings.clone();
             std::thread::spawn(move || {
                 let _guard = McpConnGuard;
-                handle_http_conn(stream, actual_port, &flag, &*notify, &*agent_cb);
+                handle_http_conn(
+                    stream,
+                    actual_port,
+                    &flag,
+                    &settings_handle,
+                    &*notify,
+                    &*agent_cb,
+                );
             });
         }
     });
@@ -3222,6 +3272,7 @@ fn handle_http_conn(
     mut stream: TcpStream,
     bound_port: u16,
     enabled: &AtomicBool,
+    settings: &Mutex<AppSettings>,
     on_change: &dyn Fn(),
     on_agent_event: &dyn Fn(AgentCompanionEvent),
 ) {
@@ -3250,6 +3301,7 @@ fn handle_http_conn(
     let mut origin: Option<String> = None;
     let mut sec_fetch_site: Option<String> = None;
     let mut content_type: Option<String> = None;
+    let mut request_private_network = false;
     let mut header_count = 0usize;
     loop {
         if header_count >= MAX_HTTP_HEADER_COUNT {
@@ -3300,18 +3352,24 @@ fn handle_http_conn(
                 sec_fetch_site = Some(val.to_string());
             } else if k.eq_ignore_ascii_case("content-type") {
                 content_type = Some(val.to_string());
+            } else if k.eq_ignore_ascii_case("access-control-request-private-network") {
+                request_private_network = val.eq_ignore_ascii_case("true");
             }
         }
     }
 
-    // Block all browser-originated (CSRF / cross-origin / cross-port) and DNS-rebinding requests
-    // before handling OPTIONS, enabled checks, or any route.
+    let allowed_origins = settings
+        .lock()
+        .map(|s| s.hook_allowed_origins.clone())
+        .unwrap_or_default();
+
     if duplicate_host
         || !validate_mcp_request_headers(
             bound_port,
             host.as_deref(),
             origin.as_deref(),
             sec_fetch_site.as_deref(),
+            &allowed_origins,
         )
     {
         write_http_response(
@@ -3323,22 +3381,46 @@ fn handle_http_conn(
         return;
     }
 
+    let cors_origin = matched_allowed_origin(origin.as_deref(), &allowed_origins);
+    let cors_extra = match cors_origin.as_deref() {
+        Some(o) => cors_response_headers(o, false),
+        None => String::new(),
+    };
+
     if method == "OPTIONS" {
-        write_http_response_with_headers(
-            &mut stream,
-            "405 Method Not Allowed",
-            "application/json; charset=utf-8",
-            "Allow: GET, POST, DELETE\r\n",
-            r#"{"error":"Method not allowed"}"#,
-        );
+        match cors_origin.as_deref() {
+            Some(o) => {
+                let mut headers = cors_response_headers(o, true);
+                if request_private_network {
+                    headers.push_str("Access-Control-Allow-Private-Network: true\r\n");
+                }
+                write_http_response_with_headers(
+                    &mut stream,
+                    "204 No Content",
+                    "text/plain; charset=utf-8",
+                    &headers,
+                    "",
+                );
+            }
+            None => {
+                write_http_response_with_headers(
+                    &mut stream,
+                    "405 Method Not Allowed",
+                    "application/json; charset=utf-8",
+                    "Allow: GET, POST, DELETE\r\n",
+                    r#"{"error":"Method not allowed"}"#,
+                );
+            }
+        }
         return;
     }
 
     if !enabled.load(Ordering::Relaxed) {
-        write_http_response(
+        write_http_response_with_headers(
             &mut stream,
             "403 Forbidden",
             "application/json; charset=utf-8",
+            &cors_extra,
             r#"{"error":"MCP server is disabled in KuroCat settings"}"#,
         );
         return;
@@ -3354,7 +3436,13 @@ fn handle_http_conn(
             "agentEventEndpoint": "/agent/event"
         })
         .to_string();
-        write_http_response(&mut stream, "200 OK", "application/json; charset=utf-8", &body);
+        write_http_response_with_headers(
+            &mut stream,
+            "200 OK",
+            "application/json; charset=utf-8",
+            &cors_extra,
+            &body,
+        );
         return;
     }
 
@@ -3371,16 +3459,23 @@ fn handle_http_conn(
     }
 
     if method == "DELETE" && path == "/mcp" {
-        write_http_response(&mut stream, "204 No Content", "text/plain", "");
+        write_http_response_with_headers(
+            &mut stream,
+            "204 No Content",
+            "text/plain",
+            &cors_extra,
+            "",
+        );
         return;
     }
 
     if method == "POST" && (path == "/hook" || path == "/agent/event") {
         if !is_json_content_type(content_type.as_deref()) {
-            write_http_response(
+            write_http_response_with_headers(
                 &mut stream,
                 "415 Unsupported Media Type",
                 "application/json; charset=utf-8",
+                &cors_extra,
                 r#"{"error":"Content-Type must be application/json"}"#,
             );
             return;
@@ -3388,10 +3483,11 @@ fn handle_http_conn(
         let buf = match read_http_body(&mut reader, content_length, is_chunked, 512 * 1024) {
             Ok(b) => b,
             Err("too_large") => {
-                write_http_response(
+                write_http_response_with_headers(
                     &mut stream,
                     "413 Payload Too Large",
                     "application/json",
+                    &cors_extra,
                     r#"{"error":"Payload too large"}"#,
                 );
                 return;
@@ -3405,7 +3501,13 @@ fn handle_http_conn(
                 Ok(v) => v,
                 Err(e) => {
                     let body = json!({ "ok": false, "error": format!("Invalid JSON: {}", e) }).to_string();
-                    write_http_response(&mut stream, "400 Bad Request", "application/json; charset=utf-8", &body);
+                    write_http_response_with_headers(
+                        &mut stream,
+                        "400 Bad Request",
+                        "application/json; charset=utf-8",
+                        &cors_extra,
+                        &body,
+                    );
                     return;
                 }
             }
@@ -3469,16 +3571,23 @@ fn handle_http_conn(
             "event": dispatched
         })
         .to_string();
-        write_http_response(&mut stream, "200 OK", "application/json; charset=utf-8", &body);
+        write_http_response_with_headers(
+            &mut stream,
+            "200 OK",
+            "application/json; charset=utf-8",
+            &cors_extra,
+            &body,
+        );
         return;
     }
 
     if method == "POST" && (path == "/mcp" || path == "/") {
         if !is_json_content_type(content_type.as_deref()) {
-            write_http_response(
+            write_http_response_with_headers(
                 &mut stream,
                 "415 Unsupported Media Type",
                 "application/json; charset=utf-8",
+                &cors_extra,
                 r#"{"error":"Content-Type must be application/json"}"#,
             );
             return;
@@ -3486,10 +3595,11 @@ fn handle_http_conn(
         let buf = match read_http_body(&mut reader, content_length, is_chunked, 2 * 1024 * 1024) {
             Ok(b) => b,
             Err("too_large") => {
-                write_http_response(
+                write_http_response_with_headers(
                     &mut stream,
                     "413 Payload Too Large",
                     "application/json",
+                    &cors_extra,
                     r#"{"error":"Payload too large"}"#,
                 );
                 return;
@@ -3505,7 +3615,13 @@ fn handle_http_conn(
                     "error": { "code": -32700, "message": format!("Parse error: {}", e) }
                 })
                 .to_string();
-                write_http_response(&mut stream, "400 Bad Request", "application/json; charset=utf-8", &err);
+                write_http_response_with_headers(
+                    &mut stream,
+                    "400 Bad Request",
+                    "application/json; charset=utf-8",
+                    &cors_extra,
+                    &err,
+                );
                 return;
             }
         };
@@ -3518,24 +3634,49 @@ fn handle_http_conn(
                 }
             }
             if responses.is_empty() {
-                write_http_response(&mut stream, "202 Accepted", "application/json", "");
+                write_http_response_with_headers(
+                    &mut stream,
+                    "202 Accepted",
+                    "application/json",
+                    &cors_extra,
+                    "",
+                );
             } else {
                 let body = serde_json::to_string(&responses).unwrap_or_else(|_| "[]".to_string());
-                write_http_response(&mut stream, "200 OK", "application/json; charset=utf-8", &body);
+                write_http_response_with_headers(
+                    &mut stream,
+                    "200 OK",
+                    "application/json; charset=utf-8",
+                    &cors_extra,
+                    &body,
+                );
             }
         } else if let Some(resp) = handle_jsonrpc(&parsed, on_change, on_agent_event) {
             let body = resp.to_string();
-            write_http_response(&mut stream, "200 OK", "application/json; charset=utf-8", &body);
+            write_http_response_with_headers(
+                &mut stream,
+                "200 OK",
+                "application/json; charset=utf-8",
+                &cors_extra,
+                &body,
+            );
         } else {
-            write_http_response(&mut stream, "202 Accepted", "application/json", "");
+            write_http_response_with_headers(
+                &mut stream,
+                "202 Accepted",
+                "application/json",
+                &cors_extra,
+                "",
+            );
         }
         return;
     }
 
-    write_http_response(
+    write_http_response_with_headers(
         &mut stream,
         "404 Not Found",
         "application/json; charset=utf-8",
+        &cors_extra,
         r#"{"error":"Not found. Use POST /mcp, POST /hook, POST /agent/event, or GET /health"}"#,
     );
 }
@@ -3543,6 +3684,143 @@ fn handle_http_conn(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn allowlisted_browser_origin_passes_only_when_exactly_configured() {
+        let allowed = vec!["http://localhost:5173".to_string()];
+        assert!(validate_mcp_request_headers(
+            27420,
+            Some("127.0.0.1:27420"),
+            Some("http://localhost:5173"),
+            Some("cross-site"),
+            &allowed
+        ));
+        assert!(validate_mcp_request_headers(
+            27420,
+            Some("127.0.0.1:27420"),
+            Some("HTTP://LOCALHOST:5173"),
+            None,
+            &allowed
+        ));
+        assert!(!validate_mcp_request_headers(
+            27420,
+            Some("127.0.0.1:27420"),
+            Some("http://localhost:5174"),
+            None,
+            &allowed
+        ));
+        assert!(!validate_mcp_request_headers(
+            27420,
+            Some("127.0.0.1:27420"),
+            Some("http://127.0.0.1:5173"),
+            None,
+            &allowed
+        ));
+        assert!(!validate_mcp_request_headers(
+            27420,
+            Some("127.0.0.1:27420"),
+            Some("null"),
+            None,
+            &allowed
+        ));
+        assert!(!validate_mcp_request_headers(
+            27420,
+            Some("127.0.0.1:27420"),
+            Some("https://localhost:5173"),
+            None,
+            &allowed
+        ));
+        assert!(!validate_mcp_request_headers(
+            27420,
+            Some("evil.example:27420"),
+            Some("http://localhost:5173"),
+            None,
+            &allowed
+        ));
+        assert!(!validate_mcp_request_headers(
+            27420,
+            Some("127.0.0.1:27420"),
+            Some("http://localhost:5173"),
+            None,
+            &[]
+        ));
+        let ext = vec!["chrome-extension://pfnpedemgnkfljbcgfmmhphpcldgkphn".to_string()];
+        assert!(validate_mcp_request_headers(
+            27420,
+            Some("127.0.0.1:27420"),
+            Some("chrome-extension://pfnpedemgnkfljbcgfmmhphpcldgkphn"),
+            Some("none"),
+            &ext
+        ));
+        assert!(!validate_mcp_request_headers(
+            27420,
+            Some("127.0.0.1:27420"),
+            Some("chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
+            None,
+            &ext
+        ));
+        let ext_wild = vec!["chrome-extension://*".to_string()];
+        assert!(validate_mcp_request_headers(
+            27420,
+            Some("127.0.0.1:27420"),
+            Some("chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
+            Some("cross-site"),
+            &ext_wild
+        ));
+        assert!(!validate_mcp_request_headers(
+            27420,
+            Some("127.0.0.1:27420"),
+            Some("http://localhost:5173"),
+            None,
+            &ext_wild
+        ));
+        assert!(!validate_mcp_request_headers(
+            27420,
+            Some("127.0.0.1:27420"),
+            Some("moz-extension://3f2504e04f8911d39a0c0305e82c3301"),
+            None,
+            &ext_wild
+        ));
+    }
+
+    #[test]
+    fn cors_headers_are_built_for_allowlisted_origins_only() {
+        let simple = cors_response_headers("http://localhost:5173", false);
+        assert!(simple.contains("Access-Control-Allow-Origin: http://localhost:5173\r\n"));
+        assert!(simple.contains("Vary: Origin\r\n"));
+        assert!(!simple.contains("Access-Control-Allow-Methods"));
+
+        let preflight = cors_response_headers("http://localhost:5173", true);
+        assert!(preflight.contains("Access-Control-Allow-Methods: POST, OPTIONS\r\n"));
+        assert!(preflight.contains("Access-Control-Allow-Headers: Content-Type\r\n"));
+        assert!(preflight.contains("Access-Control-Max-Age: 600\r\n"));
+
+        let entry = vec!["http://localhost:5173".to_string()];
+        assert_eq!(
+            matched_allowed_origin(Some("HTTP://LocalHost:5173"), &entry),
+            Some("http://localhost:5173".to_string())
+        );
+        assert_eq!(
+            matched_allowed_origin(Some("http://localhost:5173/"), &entry),
+            None
+        );
+        assert_eq!(matched_allowed_origin(Some("null"), &entry), None);
+        assert_eq!(
+            matched_allowed_origin(Some("http://localhost:5173@evil.example"), &entry),
+            None
+        );
+
+        let wild = vec!["chrome-extension://*".to_string()];
+        assert_eq!(
+            matched_allowed_origin(Some("chrome-extension://pfnpedemgnkfljbcgfmmhphpcldgkphn"), &wild),
+            Some("chrome-extension://pfnpedemgnkfljbcgfmmhphpcldgkphn".to_string())
+        );
+        assert_eq!(
+            matched_allowed_origin(Some("http://localhost:5173"), &wild),
+            None
+        );
+        assert_eq!(matched_allowed_origin(Some("null"), &wild), None);
+    }
 
     #[test]
     fn loopback_authority_validation_rejects_spoofing_and_userinfo() {
@@ -3564,29 +3842,29 @@ mod tests {
     #[test]
     fn mcp_headers_block_browsers_cross_origin_and_dns_rebinding() {
         // Legitimate non-browser clients (MCP/hooks/curl)
-        assert!(validate_mcp_request_headers(27420, Some("127.0.0.1:27420"), None, None));
-        assert!(validate_mcp_request_headers(27420, Some("localhost:27420"), None, None));
-        assert!(validate_mcp_request_headers(27420, Some("[::1]:27420"), None, None));
+        assert!(validate_mcp_request_headers(27420, Some("127.0.0.1:27420"), None, None, &[]));
+        assert!(validate_mcp_request_headers(27420, Some("localhost:27420"), None, None, &[]));
+        assert!(validate_mcp_request_headers(27420, Some("[::1]:27420"), None, None, &[]));
         // Direct address-bar GET /health sends Sec-Fetch-Site: none and no Origin
-        assert!(validate_mcp_request_headers(27420, Some("127.0.0.1:27420"), None, Some("none")));
+        assert!(validate_mcp_request_headers(27420, Some("127.0.0.1:27420"), None, Some("none"), &[]));
 
         // Missing Host or wrong port or DNS-rebinding Host
-        assert!(!validate_mcp_request_headers(27420, None, None, None));
-        assert!(!validate_mcp_request_headers(27420, Some("127.0.0.1"), None, None));
-        assert!(!validate_mcp_request_headers(27420, Some("127.0.0.1:9999"), None, None));
-        assert!(!validate_mcp_request_headers(27420, Some("evil.example:27420"), None, None));
-        assert!(!validate_mcp_request_headers(27420, Some("127.0.0.1:27420@evil.example"), None, None));
+        assert!(!validate_mcp_request_headers(27420, None, None, None, &[]));
+        assert!(!validate_mcp_request_headers(27420, Some("127.0.0.1"), None, None, &[]));
+        assert!(!validate_mcp_request_headers(27420, Some("127.0.0.1:9999"), None, None, &[]));
+        assert!(!validate_mcp_request_headers(27420, Some("evil.example:27420"), None, None, &[]));
+        assert!(!validate_mcp_request_headers(27420, Some("127.0.0.1:27420@evil.example"), None, None, &[]));
 
         // Any browser Origin (remote, null, or other localhost port) MUST be rejected
-        assert!(!validate_mcp_request_headers(27420, Some("127.0.0.1:27420"), Some("https://evil.example"), None));
-        assert!(!validate_mcp_request_headers(27420, Some("127.0.0.1:27420"), Some("null"), None));
-        assert!(!validate_mcp_request_headers(27420, Some("127.0.0.1:27420"), Some("http://localhost:6274"), None));
-        assert!(!validate_mcp_request_headers(27420, Some("127.0.0.1:27420"), Some("http://127.0.0.1:27420"), None));
+        assert!(!validate_mcp_request_headers(27420, Some("127.0.0.1:27420"), Some("https://evil.example"), None, &[]));
+        assert!(!validate_mcp_request_headers(27420, Some("127.0.0.1:27420"), Some("null"), None, &[]));
+        assert!(!validate_mcp_request_headers(27420, Some("127.0.0.1:27420"), Some("http://localhost:6274"), None, &[]));
+        assert!(!validate_mcp_request_headers(27420, Some("127.0.0.1:27420"), Some("http://127.0.0.1:27420"), None, &[]));
 
         // Browser-initiated subresource / cross-site fetches
-        assert!(!validate_mcp_request_headers(27420, Some("127.0.0.1:27420"), None, Some("cross-site")));
-        assert!(!validate_mcp_request_headers(27420, Some("127.0.0.1:27420"), None, Some("same-site")));
-        assert!(!validate_mcp_request_headers(27420, Some("127.0.0.1:27420"), None, Some("same-origin")));
+        assert!(!validate_mcp_request_headers(27420, Some("127.0.0.1:27420"), None, Some("cross-site"), &[]));
+        assert!(!validate_mcp_request_headers(27420, Some("127.0.0.1:27420"), None, Some("same-site"), &[]));
+        assert!(!validate_mcp_request_headers(27420, Some("127.0.0.1:27420"), None, Some("same-origin"), &[]));
     }
 
     #[test]

@@ -1943,6 +1943,8 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
         if patch.mcp_port == 0 {
             patch.mcp_port = 27420;
         }
+        patch.hook_allowed_origins =
+            config::normalize_hook_allowed_origins(&patch.hook_allowed_origins);
         if patch.obs_port == 0 {
             patch.obs_port = 27421;
         }
@@ -10530,6 +10532,7 @@ pub fn run() {
     let paused_guard = Arc::new(AtomicBool::new(false));
 
     let settings_for_setup = settings_arc.clone();
+    let settings_for_mcp = settings_arc.clone();
     let menu_for_setup = menu_open.clone();
     let drag_for_setup = dragging.clone();
     let mcp_for_setup = mcp_enabled.clone();
@@ -10943,6 +10946,7 @@ pub fn run() {
             mcp::start_http_mcp_server(
                 mcp_port,
                 mcp_for_setup,
+                settings_for_mcp,
                 move || {
                     reload_and_emit_all(&http_handle);
                 },

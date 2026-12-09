@@ -607,6 +607,128 @@ pub fn normalize_tail_key_ids(raw: &[String]) -> Vec<String> {
     out
 }
 
+pub const HOOK_ALLOWED_ORIGINS_MAX: usize = 16;
+
+pub(crate) fn is_browser_extension_scheme(scheme: &str) -> bool {
+    matches!(
+        scheme,
+        "chrome-extension" | "moz-extension" | "safari-web-extension"
+    )
+}
+
+/// Canonicalizes one browser `Origin`, or returns `None` for anything that is not an exact
+/// `http(s)://host[:port]` origin or a bare extension id.
+pub fn normalize_browser_origin(raw: &str) -> Option<String> {
+    let s = raw.trim();
+    if s.is_empty() {
+        return None;
+    }
+    let (scheme, rest) = s.split_once("://")?;
+    let scheme = scheme.to_ascii_lowercase();
+    if rest.is_empty()
+        || rest.bytes().any(|b| {
+            b.is_ascii_control()
+                || b.is_ascii_whitespace()
+                || matches!(b, b'@' | b'/' | b'?' | b'#')
+        })
+    {
+        return None;
+    }
+    if is_browser_extension_scheme(&scheme) {
+        if rest.contains(':') {
+            return None;
+        }
+        let id = rest.to_ascii_lowercase();
+        if id.len() < 8
+            || id.len() > 64
+            || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        {
+            return None;
+        }
+        return Some(format!("{}://{}", scheme, id));
+    }
+    if scheme != "http" && scheme != "https" {
+        return None;
+    }
+    let (host, port_opt) = if let Some(after_bracket) = rest.strip_prefix('[') {
+        let (inner, tail) = after_bracket.split_once(']')?;
+        let port = if tail.is_empty() {
+            None
+        } else {
+            Some(tail.strip_prefix(':')?)
+        };
+        (inner, port)
+    } else if let Some((h, p)) = rest.split_once(':') {
+        if p.contains(':') {
+            return None;
+        }
+        (h, Some(p))
+    } else {
+        (rest, None)
+    };
+    if host.is_empty() {
+        return None;
+    }
+    let host = host.to_ascii_lowercase();
+    let port = match port_opt {
+        None => None,
+        Some(p) => {
+            if p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            let parsed = p.parse::<u16>().ok()?;
+            if parsed == 0 {
+                return None;
+            }
+            let is_default =
+                (scheme == "http" && parsed == 80) || (scheme == "https" && parsed == 443);
+            if is_default {
+                None
+            } else {
+                Some(parsed)
+            }
+        }
+    };
+    let host_part = if rest.starts_with('[') {
+        format!("[{}]", host)
+    } else {
+        host
+    };
+    Some(match port {
+        Some(p) => format!("{}://{}:{}", scheme, host_part, p),
+        None => format!("{}://{}", scheme, host_part),
+    })
+}
+
+/// Like [`normalize_browser_origin`], but also accepts `<scheme>://*` for extension schemes, so the
+/// user can allow any installed extension of that browser. The wildcard is only a matching rule; it is
+/// never echoed back as a CORS origin.
+pub(crate) fn normalize_hook_allowed_origin_entry(raw: &str) -> Option<String> {
+    let s = raw.trim();
+    if let Some((scheme, rest)) = s.split_once("://") {
+        let scheme = scheme.to_ascii_lowercase();
+        if is_browser_extension_scheme(&scheme) && rest.trim() == "*" {
+            return Some(format!("{}://*", scheme));
+        }
+    }
+    normalize_browser_origin(s)
+}
+
+pub fn normalize_hook_allowed_origins(raw: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::with_capacity(raw.len().min(HOOK_ALLOWED_ORIGINS_MAX));
+    for item in raw {
+        if let Some(clean) = normalize_hook_allowed_origin_entry(item) {
+            if !out.contains(&clean) {
+                out.push(clean);
+                if out.len() >= HOOK_ALLOWED_ORIGINS_MAX {
+                    break;
+                }
+            }
+        }
+    }
+    out
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
@@ -657,6 +779,8 @@ pub struct AppSettings {
     pub mcp_enabled: bool,
     #[serde(default = "default_mcp_port")]
     pub mcp_port: u16,
+    #[serde(default)]
+    pub hook_allowed_origins: Vec<String>,
     #[serde(default = "default_keyboard_layout")]
     pub keyboard_layout: String,
     #[serde(default)]
@@ -743,6 +867,7 @@ impl Default for AppSettings {
             lao_wu_handover: default_lao_wu_handover(),
             mcp_enabled: default_mcp_enabled(),
             mcp_port: default_mcp_port(),
+            hook_allowed_origins: Vec::new(),
             keyboard_layout: default_keyboard_layout(),
             trackpad_enabled: false,
             white_keyboard: false,
@@ -839,6 +964,8 @@ pub fn load_settings() -> AppSettings {
             parsed.language = normalize_language(&parsed.language);
             parsed.pause_hotkey = normalize_pause_hotkey(&parsed.pause_hotkey);
             parsed.treat_flavor = normalize_treat_flavor(&parsed.treat_flavor);
+            parsed.hook_allowed_origins =
+                normalize_hook_allowed_origins(&parsed.hook_allowed_origins);
             return parsed;
         }
     }
@@ -1066,6 +1193,92 @@ pub fn create_desktop_shortcut() -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn browser_origin_normalizes_to_canonical_form() {
+        assert_eq!(
+            normalize_browser_origin("http://localhost:5173"),
+            Some("http://localhost:5173".to_string())
+        );
+        assert_eq!(
+            normalize_browser_origin(" HTTP://LocalHost:5173 "),
+            Some("http://localhost:5173".to_string())
+        );
+        assert_eq!(
+            normalize_browser_origin("https://example.com:443"),
+            Some("https://example.com".to_string())
+        );
+        assert_eq!(
+            normalize_browser_origin("http://example.com:80"),
+            Some("http://example.com".to_string())
+        );
+        assert_eq!(
+            normalize_browser_origin("chrome-extension://pfnpedemgnkfljbcgfmmhphpcldgkphn"),
+            Some("chrome-extension://pfnpedemgnkfljbcgfmmhphpcldgkphn".to_string())
+        );
+        assert_eq!(
+            normalize_browser_origin("MOZ-EXTENSION://3F2504E0-4F89-11D3-9A0C-0305E82C3301"),
+            Some("moz-extension://3f2504e0-4f89-11d3-9a0c-0305e82c3301".to_string())
+        );
+        assert_eq!(normalize_browser_origin("null"), None);
+        assert_eq!(normalize_browser_origin("*"), None);
+        assert_eq!(normalize_browser_origin("http://localhost:5173/"), None);
+        assert_eq!(normalize_browser_origin("http://localhost:5173/app"), None);
+        assert_eq!(normalize_browser_origin("http://localhost:5173?x=1"), None);
+        assert_eq!(normalize_browser_origin("http://user:pw@localhost:5173"), None);
+        assert_eq!(normalize_browser_origin("file://"), None);
+        assert_eq!(normalize_browser_origin("http://localhost:0"), None);
+        assert_eq!(normalize_browser_origin(""), None);
+        assert_eq!(normalize_browser_origin("chrome-extension://*"), None);
+        assert_eq!(normalize_browser_origin("chrome-extension://"), None);
+        assert_eq!(normalize_browser_origin("chrome-extension://a:b"), None);
+        assert_eq!(
+            normalize_browser_origin("chrome-extension://short"),
+            None
+        );
+        assert_eq!(
+            normalize_browser_origin("chrome-extension://abcd/../evil"),
+            None
+        );
+    }
+
+    #[test]
+    fn extension_wildcard_is_accepted_only_for_allowlist_entries() {
+        assert_eq!(normalize_browser_origin("chrome-extension://*"), None);
+        assert_eq!(
+            normalize_hook_allowed_origin_entry("CHROME-EXTENSION://*"),
+            Some("chrome-extension://*".to_string())
+        );
+        assert_eq!(
+            normalize_hook_allowed_origins(&["chrome-extension://*".to_string()]),
+            vec!["chrome-extension://*".to_string()]
+        );
+        assert_eq!(normalize_hook_allowed_origin_entry("chrome-extension://"), None);
+        assert_eq!(normalize_hook_allowed_origin_entry("http://*"), None);
+        assert_eq!(
+            normalize_hook_allowed_origin_entry("https://example.com/*"),
+            None
+        );
+    }
+
+    #[test]
+    fn hook_allowed_origins_dedupes_and_drops_invalid_entries() {
+        let raw = vec![
+            "http://localhost:5173".to_string(),
+            " HTTP://LOCALHOST:5173 ".to_string(),
+            "https://example.com:443".to_string(),
+            "null".to_string(),
+            "not an origin".to_string(),
+        ];
+        assert_eq!(
+            normalize_hook_allowed_origins(&raw),
+            vec![
+                "http://localhost:5173".to_string(),
+                "https://example.com".to_string()
+            ]
+        );
+        assert!(normalize_hook_allowed_origins(&[]).is_empty());
+    }
 
     #[test]
     fn tail_key_mode_normalizes_safely() {

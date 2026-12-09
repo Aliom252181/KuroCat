@@ -1313,6 +1313,25 @@
                 </button>
               </div>
               <div class="live-guide-hint" id="mcp-guide-hint" data-i18n="menu.mcp_guide_hint">复制提示词发给 AI，桌面实时显示任务状态与完成提醒</div>
+              <div class="hook-origin-block">
+                <label class="hook-origin-label" for="hook-origin-input" data-i18n="menu.hook_origin_label">允许的网页来源</label>
+                <textarea
+                  id="hook-origin-input"
+                  class="hook-origin-input"
+                  rows="2"
+                  spellcheck="false"
+                  autocomplete="off"
+                  data-i18n-placeholder="menu.hook_origin_placeholder"
+                  placeholder="http://localhost:5173&#10;chrome-extension://&lt;extension-id&gt;"
+                ></textarea>
+                <div class="live-guide-hint" data-i18n="menu.hook_origin_hint">每行一个来源；留空则拒绝所有网页请求。可用 chrome-extension://* 放行全部浏览器扩展。</div>
+                <div class="mcp-copy-row">
+                  <button class="mcp-copy-btn" data-action="save-hook-origins" type="button">
+                    <span data-i18n="menu.hook_origin_save">保存来源</span>
+                  </button>
+                </div>
+                <div class="hook-origin-status" id="hook-origin-status" role="status" aria-live="polite"></div>
+              </div>
             </div>
           </section>
 
